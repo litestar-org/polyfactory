@@ -1,6 +1,7 @@
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Annotated, Union, cast
+from typing import Annotated, Any, Union, cast
 
 import pytest
 
@@ -63,3 +64,19 @@ def test_constraints_parsing() -> None:
     field_meta = FieldMeta.from_type(annotation)
 
     assert field_meta.constraints == constraints
+
+
+def test_parse_constraints_override_sees_nested_metadata() -> None:
+    seen: list[list[Any]] = []
+
+    class RecordingFieldMeta(FieldMeta):
+        @classmethod
+        def parse_constraints(cls, metadata: Sequence[Any]) -> Constraints:
+            seen.append(list(metadata))
+            return super().parse_constraints(metadata)
+
+    nested = Annotated[str, Constraints(max_length=5)]
+    field_meta = RecordingFieldMeta.from_type(Annotated[str, Constraints(min_length=2), nested])
+
+    assert field_meta.constraints == {"min_length": 2, "max_length": 5}
+    assert [Constraints(max_length=5)] in seen
