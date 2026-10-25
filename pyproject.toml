@@ -65,6 +65,7 @@ build-backend = "hatchling.build"
 requires = ["hatchling"]
 
 [tool.uv]
+required-version = ">=0.13.4"
 default-groups = ["dev", "lint", "test", "docs", "pydantic"]
 
 [tool.uv.sources]
