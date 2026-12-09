@@ -1,7 +1,10 @@
 from uuid import uuid4
 
+import pytest
+
 from pydantic import BaseModel
 
+from polyfactory.exceptions import ParameterException
 from polyfactory.factories.pydantic_factory import ModelFactory
 from tests.models import PersonFactoryWithDefaults, Pet, PetFactory
 
@@ -58,6 +61,24 @@ def test_builds_batch() -> None:
         assert isinstance(result.color, str)
         assert isinstance(result.sound, str)
         assert isinstance(result.age, float)
+
+
+def test_builds_batch_with_fields_list() -> None:
+    results = PetFactory.batch(2, fields_list=[{"name": "Rex"}, {"name": "Tom", "age": 3.5}])
+    assert [result.name for result in results] == ["Rex", "Tom"]
+    assert results[1].age == 3.5
+    assert isinstance(results[0].age, float)
+
+
+def test_builds_batch_with_fields_list_merged_over_kwargs() -> None:
+    results = PetFactory.batch(2, fields_list=[{"name": "Rex"}, {}], age=1.5)
+    assert results[0].name == "Rex"
+    assert all(result.age == 1.5 for result in results)
+
+
+def test_batch_raises_for_fields_list_size_mismatch() -> None:
+    with pytest.raises(ParameterException):
+        PetFactory.batch(2, fields_list=[{"name": "Rex"}])
 
 
 def test_build_model_with_fields_named_like_factory_fields() -> None:
