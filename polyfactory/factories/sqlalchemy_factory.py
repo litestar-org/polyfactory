@@ -54,10 +54,12 @@ T = TypeVar("T")
 
 class SQLAlchemyBuildContext(BaseBuildContext):
     skip_computed_fields: bool
+    skip_system_fields: bool
 
 
 class SQLAlchemyConstraints(Constraints):
     computed: NotRequired[bool]
+    system: NotRequired[bool]
 
 
 class SQLAlchemyPersistenceMethod(enum.Enum):
@@ -186,6 +188,8 @@ class SQLAlchemyFactory(BaseFactory[T], Generic[T]):
         build_context = cast("SQLAlchemyBuildContext", super()._get_build_context(build_context))
         if build_context.get("skip_computed_fields") is None:
             build_context["skip_computed_fields"] = False
+        if build_context.get("skip_system_fields") is None:
+            build_context["skip_system_fields"] = False
 
         return build_context
 
@@ -193,6 +197,7 @@ class SQLAlchemyFactory(BaseFactory[T], Generic[T]):
     def create_sync(cls, **kwargs: Any) -> T:
         build_context = cls._get_build_context(kwargs.get("_build_context"))
         build_context["skip_computed_fields"] = True
+        build_context["skip_system_fields"] = True
         kwargs["_build_context"] = build_context
         return super().create_sync(**kwargs)
 
@@ -200,6 +205,7 @@ class SQLAlchemyFactory(BaseFactory[T], Generic[T]):
     async def create_async(cls, **kwargs: Any) -> T:
         build_context = cls._get_build_context(kwargs.get("_build_context"))
         build_context["skip_computed_fields"] = True
+        build_context["skip_system_fields"] = True
         kwargs["_build_context"] = build_context
         return await super().create_async(**kwargs)
 
@@ -264,6 +270,8 @@ class SQLAlchemyFactory(BaseFactory[T], Generic[T]):
         if field_meta.constraints:
             constraints = cast("SQLAlchemyConstraints", field_meta.constraints)
             if constraints.get("computed") and build_context.get("skip_computed_fields"):
+                return False
+            if constraints.get("system") and build_context.get("skip_system_fields"):
                 return False
 
         return super().should_set_field_value(field_meta, **kwargs)
@@ -339,6 +347,9 @@ class SQLAlchemyFactory(BaseFactory[T], Generic[T]):
 
         if column.computed:
             constraints: SQLAlchemyConstraints = {"computed": True}
+            annotation = Annotated[annotation, Frozendict(constraints)]  # type: ignore[assignment]
+        elif column.system:
+            constraints = {"system": True}
             annotation = Annotated[annotation, Frozendict(constraints)]  # type: ignore[assignment]
 
         return annotation
