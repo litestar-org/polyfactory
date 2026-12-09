@@ -28,7 +28,8 @@ jobs:
       - uses: j178/prek-action@v3.1.0
 
   test:
-    runs-on: ubuntu-latest
+    # Python 3.9 has no build for Ubuntu 26.04, which ubuntu-latest now resolves to.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: true
       matrix:
