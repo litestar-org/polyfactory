@@ -126,6 +126,7 @@ class FieldMeta:
         children: list[FieldMeta] | None = None,
         required: bool = True,
         examples: list[Any] | None = None,
+        _seen: tuple[Any, ...] = (),
     ) -> Self:
         """Builder method to create a FieldMeta from a type annotation.
 
@@ -134,9 +135,11 @@ class FieldMeta:
         :param default: Default value, if any.
         :param constraints: A dictionary of constraints, if any.
         :param examples: A list of example values, if any.
+        :param _seen: Annotations seen earlier on the current expansion path, used to break cycles.
 
         :returns: A field meta instance.
         """
+        raw_annotation = annotation
         annotation = normalize_type(annotation)
         annotated = is_annotated(annotation)
         if not constraints and annotated:
@@ -166,16 +169,24 @@ class FieldMeta:
         )
 
         if field.type_args and not field.children:
+            # Track the annotations seen on this expansion path so self-referential
+            # aliases (e.g. ``type Json = str | list[Json]``) terminate instead of
+            # expanding forever. Repeat members are dropped, leaving an empty
+            # container (or a remaining non-recursive union member) to generate.
+            seen = (*_seen, raw_annotation, annotation)
             field.children = [
-                cls.from_type(annotation=unwrap_new_type(arg), name=name)
+                cls.from_type(annotation=unwrap_new_type(arg), name=name, _seen=seen)
                 for arg in field.type_args
-                if arg is not NoneType
+                if arg is not NoneType and not any(arg is seen_annotation for seen_annotation in seen)
             ]
             if constraints and is_union(get_args(annotation)[0] if annotated else annotation):
                 # Constraints on a union apply to each of its members, under the member's own.
                 field.children = [
                     cls.from_type(
-                        annotation=child.annotation, name=name, constraints={**constraints, **(child.constraints or {})}
+                        annotation=child.annotation,
+                        name=name,
+                        constraints={**constraints, **(child.constraints or {})},
+                        _seen=seen,
                     )
                     for child in field.children
                 ]
