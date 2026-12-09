@@ -1242,16 +1242,26 @@ class BaseFactory(ABC, Generic[T]):
         return cls.__model__(**cls.process_kwargs(**kwargs))
 
     @classmethod
-    def batch(cls, size: int, **kwargs: Any) -> list[T]:
+    def batch(cls, size: int, fields_list: list[dict[str, Any]] | None = None, **kwargs: Any) -> list[T]:
         """Build a batch of size n of the factory's Meta.model.
 
         :param size: Size of the batch.
+        :param fields_list: A list of field dictionaries, one per instance. Their values are merged over ``kwargs``.
         :param kwargs: Any kwargs. If field_meta names are set in kwargs, their values will be used.
+
+        :raises: ParameterException if ``fields_list`` is given and its length does not match ``size``.
 
         :returns: A list of instances of type T.
 
         """
-        return [cls.build(**kwargs) for _ in range(size)]
+        if fields_list is None:
+            return [cls.build(**kwargs) for _ in range(size)]
+
+        if len(fields_list) != size:
+            msg = "The length of fields_list must match the batch size"
+            raise ParameterException(msg)
+
+        return [cls.build(**(kwargs | fields)) for fields in fields_list]
 
     @classmethod
     def coverage(cls, **kwargs: Any) -> abc.Iterator[T]:
