@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, MutableMapping, MutableSequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, MutableSequence
 from collections.abc import Set as AbstractSet
 from typing import TYPE_CHECKING, Any, cast
 
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from polyfactory.field_meta import FieldMeta
 
 
-def handle_collection_type(
+def handle_collection_type(  # noqa: PLR0911
     field_meta: FieldMeta,
     container_type: type,
     factory: type[BaseFactory[Any]],
@@ -50,6 +50,20 @@ def handle_collection_type(
             )
             container[key] = value
         return container
+
+    if issubclass(container_type, Mapping):
+        mapping = {
+            factory.get_field_value(
+                key_field_meta, field_build_parameters=field_build_parameters, build_context=build_context
+            ): factory.get_field_value(
+                value_field_meta, field_build_parameters=field_build_parameters, build_context=build_context
+            )
+            for key_field_meta, value_field_meta in cast(
+                "Iterable[tuple[FieldMeta, FieldMeta]]",
+                zip(field_meta.children[::2], field_meta.children[1::2]),
+            )
+        }
+        return cast("Callable[[dict[Any, Any]], Any]", container_type)(mapping)
 
     if issubclass(container_type, MutableSequence):
         container.extend(
@@ -116,6 +130,18 @@ def handle_collection_type_coverage(  # noqa: C901, PLR0911
             value = CoverageContainer(factory.get_field_value_coverage(value_field_meta, build_context=build_context))
             container[key] = value
         return container
+
+    if issubclass(container_type, Mapping):
+        mapping_coverage = {
+            CoverageContainer(factory.get_field_value_coverage(key_field_meta, build_context=build_context)): (
+                CoverageContainer(factory.get_field_value_coverage(value_field_meta, build_context=build_context))
+            )
+            for key_field_meta, value_field_meta in cast(
+                "Iterable[tuple[FieldMeta, FieldMeta]]",
+                zip(field_meta.children[::2], field_meta.children[1::2]),
+            )
+        }
+        return cast("Callable[[dict[Any, Any]], Any]", container_type)(mapping_coverage)
 
     if issubclass(container_type, MutableSequence):
         container_instance = container_type()
