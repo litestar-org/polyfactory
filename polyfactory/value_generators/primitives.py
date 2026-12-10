@@ -113,6 +113,11 @@ def create_random_string(
 
     :returns: A random string.
     """
+    if min_length is None:
+        # Never generate an empty string when no minimum was requested, matching the
+        # non-empty strings faker produces. An explicit maximum is still respected.
+        min_length = min(4, max_length) if max_length is not None else 4
+
     return create_random_bytes(
         random=random,
         min_length=min_length,
