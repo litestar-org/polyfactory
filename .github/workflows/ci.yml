@@ -28,7 +28,7 @@ jobs:
       - name: Instal dependencies
         run: uv sync --all-groups
 
-      - uses: j178/prek-action@v3.1.0
+      - uses: j178/prek-action@v3.1.2
 
   test:
     # Python 3.9 has no build for Ubuntu 26.04, which ubuntu-latest now resolves to.
