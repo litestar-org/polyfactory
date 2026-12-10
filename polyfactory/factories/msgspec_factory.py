@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from inspect import isclass
-from typing import TYPE_CHECKING, Any, Callable, Generic, TypeVar, get_type_hints
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, Generic, TypeVar, get_type_hints
 
 from polyfactory.exceptions import MissingDependencyException
 from polyfactory.factories.base import BaseFactory
@@ -26,6 +26,12 @@ class MsgspecFactory(BaseFactory[T], Generic[T]):
     """Base factory for msgspec Structs."""
 
     __is_base_factory__ = True
+    __allow_unset__: ClassVar[bool] = True
+    """Whether ``msgspec.UNSET`` may be generated for fields typed ``X | msgspec.UnsetType``."""
+    __config_keys__ = (
+        *BaseFactory.__config_keys__,
+        "__allow_unset__",
+    )
 
     @classmethod
     def get_provider_map(cls) -> dict[Any, Callable[[], Any]]:
@@ -60,10 +66,26 @@ class MsgspecFactory(BaseFactory[T], Generic[T]):
                 default_value = Null
 
             fields_meta.append(
-                FieldMeta.from_type(
-                    annotation=annotation,
-                    name=field.name,
-                    default=default_value,
+                cls._without_unset(
+                    FieldMeta.from_type(
+                        annotation=annotation,
+                        name=field.name,
+                        default=default_value,
+                    ),
                 ),
             )
         return fields_meta
+
+    @classmethod
+    def _without_unset(cls, field_meta: FieldMeta) -> FieldMeta:
+        """Drop ``msgspec.UnsetType`` from a union's children when ``__allow_unset__`` is false.
+
+        A field typed only ``msgspec.UnsetType`` keeps it, so it still generates ``UNSET``.
+        """
+        if cls.__allow_unset__ or not field_meta.children:
+            return field_meta
+
+        children = [child for child in field_meta.children if child.annotation is not msgspec.UnsetType]
+        if children:
+            field_meta.children = children
+        return field_meta
