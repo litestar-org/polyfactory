@@ -201,3 +201,41 @@ forward reference names to their resolved types.
 .. note::
     The Pydantic ModelFactory has a default forward reference mapping for ``JsonValue`` to resolve to ``str``
     to avoid recursive issues with Pydantic's JsonValue type.
+
+
+Dataclass Type Resolution
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``DataclassFactory`` resolves the model's type annotations with ``typing.get_type_hints`` before
+it generates field values. Imports inside an ``if TYPE_CHECKING:`` block are unavailable at
+runtime. If an annotation uses a name that is only imported there, creating or using the factory
+can raise ``NameError``. Neither ``__forward_references__`` nor ``Ignore()`` supplies the
+missing name to ``get_type_hints``.
+
+For dataclasses that refer to each other, one option is to define them in the same module. Both
+names must be available by the time the factory inspects the model.
+
+.. code-block:: python
+
+    from dataclasses import dataclass
+    from typing import Optional
+
+    from polyfactory.factories import DataclassFactory
+
+
+    @dataclass
+    class Parent:
+        child: "Child"
+
+
+    @dataclass
+    class Child:
+        parent: Optional["Parent"] = None
+
+
+    class ParentFactory(DataclassFactory[Parent]):
+        __model__ = Parent
+
+
+    parent = ParentFactory.build()
+    assert isinstance(parent.child, Child)
