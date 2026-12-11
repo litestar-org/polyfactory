@@ -218,6 +218,7 @@ names must be available by the time the factory inspects the model.
 .. code-block:: python
 
     from dataclasses import dataclass
+    from typing import Optional
 
     from polyfactory.factories import DataclassFactory
 
@@ -229,7 +230,7 @@ names must be available by the time the factory inspects the model.
 
     @dataclass
     class Child:
-        parent: "Parent | None" = None
+        parent: Optional["Parent"] = None
 
 
     class ParentFactory(DataclassFactory[Parent]):
