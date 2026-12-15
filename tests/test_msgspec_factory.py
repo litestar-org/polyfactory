@@ -339,6 +339,22 @@ def test_optional_type(allow_none: bool) -> None:
     assert msgspec.convert(structs.asdict(a), A) == a
 
 
+@pytest.mark.parametrize("allow_unset", (True, False))
+def test_allow_unset(allow_unset: bool) -> None:
+    class A(Struct):
+        a: Union[str, msgspec.UnsetType]
+        b: msgspec.UnsetType = msgspec.UNSET
+
+    AFactory = MsgspecFactory.create_factory(A, __allow_unset__=allow_unset)
+
+    instances = AFactory.batch(100)
+    if allow_unset:
+        assert any(isinstance(instance.a, msgspec.UnsetType) for instance in instances)
+    else:
+        assert all(isinstance(instance.a, str) for instance in instances)
+    assert all(instance.b is msgspec.UNSET for instance in instances)
+
+
 def test_annotated_children() -> None:
     class A(Struct):
         a: dict[int, Annotated[str, Meta(min_length=20)]]
