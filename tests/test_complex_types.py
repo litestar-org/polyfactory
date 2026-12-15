@@ -1,5 +1,5 @@
 from collections import defaultdict, deque
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import (
@@ -196,6 +196,37 @@ def test_sequence_dict() -> None:
     result = MyFactory.build()
 
     assert result.sequence_dict
+
+
+def test_non_mutable_mapping() -> None:
+    K = TypeVar("K")
+    V = TypeVar("V")
+
+    class ImmutableMapping(Mapping[K, V]):
+        def __init__(self, data: Optional[dict[K, V]] = None) -> None:
+            self._data = dict(data or {})
+
+        def __getitem__(self, key: K) -> V:
+            return self._data[key]
+
+        def __iter__(self) -> Iterator[K]:
+            return iter(self._data)
+
+        def __len__(self) -> int:
+            return len(self._data)
+
+    @dataclass
+    class MyModel:
+        mapping: ImmutableMapping[str, int]
+
+    class MyFactory(DataclassFactory):
+        __model__ = MyModel
+
+    result = MyFactory.build()
+
+    assert isinstance(result.mapping, ImmutableMapping)
+    assert result.mapping
+    assert list(MyFactory.coverage())
 
 
 def test_build_with_callable() -> None:
