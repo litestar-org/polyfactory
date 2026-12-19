@@ -61,6 +61,7 @@ from polyfactory.utils.helpers import (
 from polyfactory.utils.model_coverage import CoverageContainer, CoverageContainerCallable, resolve_kwargs_coverage
 from polyfactory.utils.predicates import (
     get_type_origin,
+    is_annotated,
     is_forward_ref,
     is_literal,
     is_optional,
@@ -100,6 +101,8 @@ F = TypeVar("F", bound="BaseFactory[Any]")
 
 class BuildContext(TypedDict):
     seen_models: set[type]
+    # Each factory's ``get_provider_map()``, built once per build rather than once per field.
+    provider_maps: dict[type, dict[Any, Callable[[], Any]]]
 
 
 class BaseFactory(ABC, Generic[T]):
@@ -170,6 +173,14 @@ class BaseFactory(ABC, Generic[T]):
     """
     Flag indicating whether to use the default value on a specific field, if provided.
     """
+    __use_examples__: ClassVar[bool] = False
+    """
+    Flag indicating whether to use a random example value on a specific field, if provided.
+
+    Examples are taken from the 'examples' attribute of the field's annotation metadata,
+    e.g. 'Annotated[str, msgspec.Meta(examples=["USD", "EUR"])]' or 'pydantic.Field(examples=["USD", "EUR"])'.
+    Custom factories can provide examples by setting 'FieldMeta.examples' in 'get_model_fields'.
+    """
     __forward_references__: ClassVar[dict[str, Any]] = {}
 
     __config_keys__: tuple[str, ...] = (
@@ -182,6 +193,7 @@ class BaseFactory(ABC, Generic[T]):
         "__min_collection_length__",
         "__max_collection_length__",
         "__use_defaults__",
+        "__use_examples__",
         "__forward_references__",
     )
     """Keys to be considered as config values to pass on to dynamically created factories."""
@@ -257,12 +269,29 @@ class BaseFactory(ABC, Generic[T]):
         :returns: BuildContext
         """
         if build_context is None:
-            return {"seen_models": set()}
+            return {"seen_models": set(), "provider_maps": {}}
 
+        # `provider_maps` is shared, not copied, so the whole build uses one cache.
         return {
             **build_context,
             "seen_models": copy.copy(build_context["seen_models"]),
         }
+
+    @classmethod
+    def _get_provider_map_for_build(cls, build_context: BuildContext | None) -> dict[Any, Callable[[], Any]]:
+        """Return ``get_provider_map()``, computed at most once per factory per build.
+
+        Falls back to an uncached call when the context has no cache, e.g. when called directly without one.
+
+        :param build_context: BuildContext data for current build.
+
+        :returns: a dictionary mapping types to callables.
+        """
+        if build_context is None or (provider_maps := build_context.get("provider_maps")) is None:
+            return cls.get_provider_map()
+        if (provider_map := provider_maps.get(cls)) is None:
+            provider_map = provider_maps[cls] = cls.get_provider_map()
+        return provider_map
 
     @classmethod
     def _infer_model_type(cls) -> type[T] | None:
@@ -378,24 +407,25 @@ class BaseFactory(ABC, Generic[T]):
         return CoverageContainerCallable(field_value) if callable(field_value) else field_value
 
     @classmethod
-    def _get_config(cls) -> dict[str, Any]:
+    def _get_config(cls, build_context: BuildContext | None = None) -> dict[str, Any]:
         return {
             **{key: getattr(cls, key) for key in cls.__config_keys__},
-            "_extra_providers": cls.get_provider_map(),
+            "_extra_providers": cls._get_provider_map_for_build(build_context),
         }
 
     @classmethod
-    def _get_or_create_factory(cls, model: type[U]) -> type[BaseFactory[U]]:
+    def _get_or_create_factory(cls, model: type[U], build_context: BuildContext | None = None) -> type[BaseFactory[U]]:
         """Get a factory from registered factories or generate a factory dynamically.
 
         :param model: A model type.
+        :param build_context: BuildContext data for current build.
         :returns: A Factory sub-class.
 
         """
         if factory := BaseFactory._factory_type_mapping.get(model):
             return factory
 
-        config = cls._get_config()
+        config = cls._get_config(build_context)
 
         if cls.__base_factory_overrides__:
             for model_ancestor in model.mro():
@@ -746,6 +776,9 @@ class BaseFactory(ABC, Generic[T]):
         :returns: An arbitrary value.
 
         """
+        if cls.should_use_example_value(field_meta):
+            return cls.__random__.choice(cast("list[Any]", field_meta.examples))
+
         build_context = cls._get_build_context(build_context)
         if cls.is_ignored_type(field_meta.annotation):
             return None
@@ -765,14 +798,7 @@ class BaseFactory(ABC, Generic[T]):
         if isinstance(unwrapped_annotation, EnumMeta):
             return cls.__random__.choice(list(unwrapped_annotation))
 
-        if field_meta.constraints:
-            return cls.get_constrained_field_value(
-                annotation=unwrapped_annotation,
-                field_meta=field_meta,
-                field_build_parameters=field_build_parameters,
-                build_context=build_context,
-            )
-
+        # A union's children carry its constraints, so choose one before applying constraints.
         if (is_union(unwrapped_annotation) or is_union(field_meta.annotation)) and field_meta.children:
             seen_models = build_context["seen_models"]
             children = [child for child in field_meta.children if child.annotation not in seen_models]
@@ -784,7 +810,15 @@ class BaseFactory(ABC, Generic[T]):
 
             return cls.get_field_value(cls.__random__.choice(children), field_build_parameters, build_context)
 
-        provider_map = cls.get_provider_map()
+        if field_meta.constraints:
+            return cls.get_constrained_field_value(
+                annotation=unwrapped_annotation,
+                field_meta=field_meta,
+                field_build_parameters=field_build_parameters,
+                build_context=build_context,
+            )
+
+        provider_map = cls._get_provider_map_for_build(build_context)
         if provider := (provider_map.get(field_meta.annotation) or provider_map.get(unwrapped_annotation)):
             return provider()
 
@@ -792,13 +826,13 @@ class BaseFactory(ABC, Generic[T]):
             if not field_build_parameters and unwrapped_annotation in build_context["seen_models"]:
                 return None if is_optional(field_meta.annotation) else Null
 
-            return cls._get_or_create_factory(model=unwrapped_annotation).build(
+            return cls._get_or_create_factory(model=unwrapped_annotation, build_context=build_context).build(
                 _build_context=build_context,
                 **(field_build_parameters if isinstance(field_build_parameters, Mapping) else {}),
             )
 
         if BaseFactory.is_batch_factory_type(annotation=unwrapped_annotation):
-            factory = cls._get_or_create_factory(model=field_meta.type_args[0])
+            factory = cls._get_or_create_factory(model=field_meta.type_args[0], build_context=build_context)
             if isinstance(field_build_parameters, Sequence):
                 return [
                     factory.build(_build_context=build_context, **field_parameters)
@@ -888,15 +922,22 @@ class BaseFactory(ABC, Generic[T]):
         if not field_meta.required:
             yield Null
 
+        if cls.should_use_example_value(field_meta):
+            yield CoverageContainer(cast("list[Any]", field_meta.examples))
+            return
+
+        members = cls._get_union_members_to_cover(field_meta)
+        if members is not None:
+            for member in members:
+                if member is None:
+                    yield None
+                else:
+                    yield from cls.get_field_value_coverage(member, field_build_parameters, build_context)
+            return
+
         for unwrapped_annotation in flatten_annotation(field_meta.annotation):
             unwrapped_annotation = cls._resolve_forward_references(unwrapped_annotation)  # noqa: PLW2901
 
-            unwrapped_annotation_meta = field_meta
-            if is_union(field_meta.annotation):
-                unwrapped_annotation_meta = next(
-                    (meta for meta in (field_meta.children or []) if meta.annotation == unwrapped_annotation),
-                    field_meta,
-                )
             if unwrapped_annotation in (None, NoneType):
                 yield None
 
@@ -906,22 +947,22 @@ class BaseFactory(ABC, Generic[T]):
             elif isinstance(unwrapped_annotation, EnumMeta):
                 yield CoverageContainer(list(unwrapped_annotation))
 
-            elif unwrapped_annotation_meta.constraints:
+            elif field_meta.constraints:
                 yield CoverageContainerCallable(
                     cls.get_constrained_field_value,
                     annotation=unwrapped_annotation,
-                    field_meta=unwrapped_annotation_meta,
+                    field_meta=field_meta,
                 )
 
             elif provider := (
-                (provider_map := cls.get_provider_map()).get(field_meta.annotation)
+                (provider_map := cls._get_provider_map_for_build(build_context)).get(field_meta.annotation)
                 or provider_map.get(unwrapped_annotation)
             ):
                 yield CoverageContainerCallable(provider)
 
             elif BaseFactory.is_factory_type(annotation=unwrapped_annotation):
                 yield CoverageContainer(
-                    cls._get_or_create_factory(model=unwrapped_annotation).coverage(
+                    cls._get_or_create_factory(model=unwrapped_annotation, build_context=build_context).coverage(
                         _build_context=build_context,
                         **(field_build_parameters if isinstance(field_build_parameters, Mapping) else {}),
                     ),
@@ -932,14 +973,7 @@ class BaseFactory(ABC, Generic[T]):
                     msg = "A subclass of Collection should always have children in its field_meta"
                     raise ParameterException(msg)
 
-                # We actually want to use the parent in cases where the collection is the parent
-                # such as tuple so default to the parent if this annotation is not present in the children
-                child_meta = next(
-                    (meta for meta in field_meta.children if meta.annotation == unwrapped_annotation),
-                    field_meta,
-                )
-
-                yield handle_collection_type_coverage(child_meta, origin, cls, build_context=build_context)
+                yield handle_collection_type_coverage(field_meta, origin, cls, build_context=build_context)
 
             elif is_type_var(unwrapped_annotation):
                 yield create_random_string(cls.__random__, min_length=1, max_length=10)
@@ -953,6 +987,30 @@ class BaseFactory(ABC, Generic[T]):
                 raise ParameterException(
                     msg,
                 )
+
+    @classmethod
+    def _get_union_members_to_cover(cls, field_meta: FieldMeta) -> list[FieldMeta | None] | None:
+        """Return a union field's members to cover one by one, each from its own field meta, in the order written.
+
+        ``FieldMeta.from_type`` and the pydantic integrations build a union's children from its type args other than
+        ``None``, in order.
+
+        :param field_meta: FieldMeta instance.
+
+        :returns: The members, with ``None`` for ``None`` - or ``None`` to cover the field as a whole, if it is not a
+            union, if its children don't line up with its members, or if a member is an ignored type.
+        """
+        annotation, args, children = field_meta.annotation, field_meta.type_args, field_meta.children or []
+        if not is_union(get_args(annotation)[0] if is_annotated(annotation) else annotation):
+            return None
+        if not children or len(children) != sum(arg is not NoneType for arg in args):
+            return None
+        members: list[FieldMeta | None] = list(children)
+        if NoneType in args:
+            members.insert(args.index(NoneType), None)
+        if any(member is not None and cls.is_ignored_type(member.annotation) for member in members):
+            return None
+        return members
 
     @classmethod
     def _resolve_forward_references(cls, annotation: Any) -> Any:
@@ -1000,6 +1058,20 @@ class BaseFactory(ABC, Generic[T]):
 
         """
         return cls.__use_defaults__ and field_meta.default is not Null
+
+    @classmethod
+    def should_use_example_value(cls, field_meta: FieldMeta) -> bool:
+        """Determine whether to use a random example value for the given field.
+
+        :param field_meta: FieldMeta instance.
+
+        :notes:
+            - This method is distinct to allow overriding.
+
+        :returns: A boolean determining whether an example value should be used for the given field_meta.
+
+        """
+        return cls.__use_examples__ and bool(field_meta.examples)
 
     @classmethod
     def should_set_field_value(cls, field_meta: FieldMeta, **kwargs: Any) -> bool:

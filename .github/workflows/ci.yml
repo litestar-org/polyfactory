@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -14,7 +17,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -25,20 +28,23 @@ jobs:
       - name: Instal dependencies
         run: uv sync --all-groups
 
-      - uses: j178/prek-action@v3.0.0
+      - uses: j178/prek-action@v3.1.2
 
   test:
-    runs-on: ubuntu-latest
+    # Python 3.9 has no build for Ubuntu 26.04, which ubuntu-latest now resolves to.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: true
       matrix:
-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
         pydantic-version: ["1.10", "2.0"]
         sqla-version: ["1.4", "2"]
         exclude:
           - pydantic-version: "1.10"
             sqla-version: "1.4"
           - python-version: "3.14"
+            pydantic-version: "1.10"
+          - python-version: "3.15"
             pydantic-version: "1.10"
     steps:
       - name: Check out repository
@@ -69,7 +75,9 @@ jobs:
 
       - name: Install pydantic
         if: matrix.pydantic-version == '1.10'
-        run: uv add --group pydantic "pydantic[email]==1.10.17"
+        run: |
+          uv remove --group pydantic pydantic
+          uv add --group pydantic "pydantic[email]==1.10.17; python_version < '3.15'"
 
       - name: Pin hypothesis for pydantic 1.10
         if: matrix.pydantic-version == '1.10'
@@ -83,15 +91,15 @@ jobs:
         run: uv sync --all-extras
 
       - name: Test
-        if: matrix.python-version != '3.13' || matrix.pydantic-version != '2.0' || matrix.sqla-version != '2'
+        if: matrix.python-version != '3.15' || matrix.pydantic-version != '2.0' || matrix.sqla-version != '2'
         run: uv run pytest tests
 
       - name: Test with Coverage
-        if: matrix.python-version == '3.13' && matrix.pydantic-version == '2.0' && matrix.sqla-version == '2'
+        if: matrix.python-version == '3.15' && matrix.pydantic-version == '2.0' && matrix.sqla-version == '2'
         run: uv run pytest tests docs/examples --cov=. --cov-report=xml
 
       - uses: actions/upload-artifact@v7
-        if: matrix.python-version == '3.13' && matrix.pydantic-version == '2.0' && matrix.sqla-version == '2'
+        if: matrix.python-version == '3.15' && matrix.pydantic-version == '2.0' && matrix.sqla-version == '2'
         with:
           name: coverage-data
           path: coverage.xml
@@ -108,7 +116,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -168,7 +176,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
 
       - name: Download Artifacts
         uses: actions/download-artifact@v8
