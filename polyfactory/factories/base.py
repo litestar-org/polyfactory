@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from collections import Counter, abc, deque
 from collections.abc import Collection, Hashable, Iterable, Mapping, Sequence
 from contextlib import suppress
+from contextvars import ContextVar
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from enum import EnumMeta
@@ -105,6 +106,23 @@ class BuildContext(TypedDict):
     seen_factories: NotRequired[set[type]]
     # Each factory's ``get_provider_map()``, built once per build rather than once per field.
     provider_maps: dict[type, dict[Any, Callable[[], Any]]]
+
+
+_COVERAGE_CONTEXT: ContextVar[tuple[type, BuildContext] | None] = ContextVar("_COVERAGE_CONTEXT", default=None)
+
+
+def _nested_coverage(factory: type[BaseFactory[Any]], build_context: BuildContext) -> CoverageContainer[Any]:
+    coverage = factory.coverage
+    try:
+        inspect.signature(coverage).bind_partial(_build_context=build_context)
+    except (TypeError, ValueError):
+        # A no-argument override can still delegate to super().coverage().
+        token = _COVERAGE_CONTEXT.set((factory, build_context))
+        try:
+            return CoverageContainer(coverage())
+        finally:
+            _COVERAGE_CONTEXT.reset(token)
+    return CoverageContainer(coverage(_build_context=build_context))
 
 
 class BaseFactory(ABC, Generic[T]):
@@ -420,7 +438,7 @@ class BaseFactory(ABC, Generic[T]):
             if field_value in build_context.get("seen_factories", ()):
                 return cls._recursive_factory_field_value(field_meta)
 
-            return CoverageContainer(field_value.coverage(_build_context=build_context))
+            return _nested_coverage(field_value, build_context)
 
         if isinstance(field_value, Use):
             return field_value.to_value()
@@ -1212,6 +1230,9 @@ class BaseFactory(ABC, Generic[T]):
         :returns: A dictionary of build results.
 
         """
+        parent = _COVERAGE_CONTEXT.get()
+        if parent is not None and parent[0] is cls:
+            kwargs.setdefault("_build_context", parent[1])
         result, generate_post, _build_context = cls._get_initial_variables(kwargs)
 
         for field_meta in cls.get_model_fields():

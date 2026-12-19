@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, TypeVar, Union
 
@@ -228,3 +228,29 @@ def test_explicit_recursive_dataclass_factory_siblings(monkeypatch: pytest.Monke
         assert result.left.value == result.right.value == 7
         assert result.left is not result.right
         assert result.left.parent is result.right.parent is None
+
+
+def test_explicit_nested_factory_coverage_without_kwargs(monkeypatch: pytest.MonkeyPatch) -> None:
+    def coverage(cls: type[DataclassFactory[ExplicitChild]]) -> Iterator[ExplicitChild]:
+        yield ExplicitChild(value=17)
+
+    child_factory = DataclassFactory.create_factory(ExplicitChild)
+    monkeypatch.setattr(child_factory, "coverage", classmethod(coverage))
+    parent_factory = DataclassFactory.create_factory(ExplicitParent, left=child_factory, right=ExplicitChild(value=2))
+
+    expected = ExplicitParent(left=ExplicitChild(value=17), right=ExplicitChild(value=2))
+    assert list(parent_factory.coverage()) == [expected]
+
+
+def test_delegating_child_coverage_keeps_parent(monkeypatch: pytest.MonkeyPatch) -> None:
+    child_factory = DataclassFactory.create_factory(ExplicitChild, value=7)
+    parent_factory = DataclassFactory.create_factory(ExplicitParent, left=child_factory, right=ExplicitChild(value=2))
+    original = child_factory.coverage
+
+    def coverage(cls: type[DataclassFactory[ExplicitChild]]) -> Iterator[ExplicitChild]:
+        yield from original()
+
+    monkeypatch.setattr(child_factory, "parent", parent_factory, raising=False)
+    monkeypatch.setattr(child_factory, "coverage", classmethod(coverage))
+    expected = ExplicitParent(left=ExplicitChild(value=7), right=ExplicitChild(value=2))
+    assert list(parent_factory.coverage()) == [expected]

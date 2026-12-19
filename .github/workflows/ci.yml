@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -25,10 +28,11 @@ jobs:
       - name: Instal dependencies
         run: uv sync --all-groups
 
-      - uses: j178/prek-action@v3.1.0
+      - uses: j178/prek-action@v3.1.2
 
   test:
-    runs-on: ${{ matrix.python-version == '3.9' && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    # Python 3.9 has no build for Ubuntu 26.04, which ubuntu-latest now resolves to.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: true
       matrix:
@@ -63,7 +67,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          version: "0.11.30"
+          version: "0.5.4"
           enable-cache: true
           cache-dependency-glob: |
             uv.lock
