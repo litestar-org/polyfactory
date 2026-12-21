@@ -1708,3 +1708,21 @@ def test_alias_overrides() -> None:
 
     instance = FooFactory.build()
     assert instance.name == "John"  # Should use the overridden alias
+
+
+@pytest.mark.skipif(IS_PYDANTIC_V1, reason="pydantic 2 only test")
+def test_pattern_with_min_and_max_length_builds_valid_models() -> None:
+    """Verify anchored regex fields with min/max length always validate."""
+
+    class ConstrainedRegexModel(BaseModel):
+        a: str = Field(pattern=r"^a+b$", min_length=2, max_length=10)
+        b: str = Field(pattern=r"^[0-9]{1,2}\.[0-9]{1,2}$", min_length=4, max_length=5)
+
+    class ConstrainedRegexFactory(ModelFactory[ConstrainedRegexModel]):
+        __model__ = ConstrainedRegexModel
+
+    for seed in range(25):
+        ConstrainedRegexFactory.seed_random(seed)
+        instance = ConstrainedRegexFactory.build()
+        assert 2 <= len(instance.a) <= 10
+        assert 4 <= len(instance.b) <= 5
