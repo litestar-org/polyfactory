@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Union
 
 import pytest
 
+from polyfactory.exceptions import ParameterException
 from polyfactory.value_generators.regex import RegexFactory
 
 if TYPE_CHECKING:
@@ -191,3 +192,34 @@ def test_regex_factory_random_instance() -> None:
     string2 = xg2(r"\w\d\w")
 
     assert string1 == string2
+
+
+@pytest.mark.parametrize(
+    ("pattern", "min_length", "max_length"),
+    [
+        (r"^a+b$", 2, 10),
+        (r"^a+b$", 15, 20),
+        (r"^[0-9]{1,2}\.[0-9]{1,2}$", 4, 5),
+        (r"^(x|yyyy|zzzzzz)$", 4, 4),
+        (r"^(a|bb)+$", 3, 3),
+        (r"^(foo|bar)baz\1$", 9, 9),
+    ],
+)
+def test_regex_factory_length_bounds(pattern: str, min_length: int, max_length: int) -> None:
+    for seed in range(25):
+        result = RegexFactory(random=Random(seed))(pattern, min_length=min_length, max_length=max_length)
+        assert min_length <= len(result) <= max_length
+        assert re.fullmatch(pattern, result) is not None
+
+
+@pytest.mark.parametrize(
+    ("pattern", "min_length", "max_length"),
+    [
+        (r"^abc$", 5, 10),
+        (r"^a{5}$", 1, 3),
+        (r"^[0-9]\.[0-9]$", 4, 5),
+    ],
+)
+def test_regex_factory_impossible_length_bounds_raise(pattern: str, min_length: int, max_length: int) -> None:
+    with pytest.raises(ParameterException):
+        RegexFactory(random=Random(0))(pattern, min_length=min_length, max_length=max_length)

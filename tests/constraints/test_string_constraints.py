@@ -177,3 +177,36 @@ def test_pattern() -> None:
     assert len(result) >= 6
     assert len(result) <= 10
     assert not result.isupper()
+
+
+@pytest.mark.parametrize(
+    ("pattern", "min_length", "max_length"),
+    [
+        (r"^a+b$", 2, 10),
+        (r"^[0-9]{1,2}\.[0-9]{1,2}$", 4, 5),
+        (r"a$", 5, 8),
+        (r"\Athe", 5, 8),
+    ],
+)
+def test_pattern_with_min_and_max_length_matches(pattern: str, min_length: int, max_length: int) -> None:
+    for seed in range(25):
+        result = handle_constrained_string_or_bytes(
+            random=Random(seed),
+            t_type=str,
+            min_length=min_length,
+            max_length=max_length,
+            pattern=pattern,
+        )
+        assert min_length <= len(result) <= max_length
+        assert re.search(pattern, result) is not None
+
+
+def test_impossible_anchored_pattern_and_length_raises() -> None:
+    with pytest.raises(ParameterException):
+        handle_constrained_string_or_bytes(
+            random=Random(0),
+            t_type=str,
+            min_length=4,
+            max_length=5,
+            pattern=r"^[0-9]\.[0-9]$",
+        )
