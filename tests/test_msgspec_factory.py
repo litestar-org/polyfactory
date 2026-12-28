@@ -355,6 +355,18 @@ def test_allow_unset(allow_unset: bool) -> None:
     assert all(instance.b is msgspec.UNSET for instance in instances)
 
 
+def test_allow_unset_keeps_fixed_tuple_and_annotated_union() -> None:
+    class A(Struct):
+        pair: tuple[str, msgspec.UnsetType]
+        maybe: Annotated[Union[str, msgspec.UnsetType], "metadata"]
+
+    AFactory = MsgspecFactory.create_factory(A, __allow_unset__=False)
+
+    instances = AFactory.batch(20)
+    assert all(len(instance.pair) == 2 and instance.pair[1] is msgspec.UNSET for instance in instances)
+    assert all(isinstance(instance.maybe, str) for instance in instances)
+
+
 def test_annotated_children() -> None:
     class A(Struct):
         a: dict[int, Annotated[str, Meta(min_length=20)]]

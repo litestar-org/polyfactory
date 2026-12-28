@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from inspect import isclass
-from typing import TYPE_CHECKING, Any, Callable, ClassVar, Generic, TypeVar, get_type_hints
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, Generic, TypeVar, get_args, get_type_hints
 
 from polyfactory.exceptions import MissingDependencyException
 from polyfactory.factories.base import BaseFactory
 from polyfactory.field_meta import FieldMeta, Null
+from polyfactory.utils.predicates import is_annotated, is_union
 from polyfactory.value_generators.constrained_numbers import handle_constrained_int
 from polyfactory.value_generators.primitives import create_random_bytes
 
@@ -82,7 +83,10 @@ class MsgspecFactory(BaseFactory[T], Generic[T]):
 
         A field typed only ``msgspec.UnsetType`` keeps it, so it still generates ``UNSET``.
         """
-        if cls.__allow_unset__ or not field_meta.children:
+        annotation = field_meta.annotation
+        if is_annotated(annotation):
+            annotation = get_args(annotation)[0]
+        if cls.__allow_unset__ or not field_meta.children or not is_union(annotation):
             return field_meta
 
         children = [child for child in field_meta.children if child.annotation is not msgspec.UnsetType]
