@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from decimal import ROUND_DOWN, Decimal, localcontext
+from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, Decimal, localcontext
 from sys import float_info
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar, cast
 
@@ -391,6 +391,35 @@ def handle_decimal_length(
         return generated_decimal
 
 
+def _clamp_rounded_decimal(
+    value: Decimal,
+    gt: Decimal | None,
+    ge: Decimal | None,
+    lt: Decimal | None,
+    le: Decimal | None,
+) -> Decimal:
+    """Move a rounded decimal back inside its bounds, keeping its precision.
+
+    Rounding to the allowed number of decimal places can push a value onto or past a bound
+    (e.g. ``1.001`` rounds to ``1.00`` for ``gt=1``), so step to the nearest representable valid value.
+    """
+    exponent = value.as_tuple().exponent
+    if not isinstance(exponent, int):
+        return value
+    step = Decimal(1).scaleb(exponent)
+    with localcontext() as ctx:
+        ctx.prec = max(ctx.prec, 80)
+        if ge is not None and value < ge:
+            value = ge.quantize(step, rounding=ROUND_CEILING)
+        if gt is not None and value <= gt:
+            value = gt.quantize(step, rounding=ROUND_FLOOR) + step
+        if le is not None and value > le:
+            value = le.quantize(step, rounding=ROUND_FLOOR)
+        if lt is not None and value >= lt:
+            value = lt.quantize(step, rounding=ROUND_CEILING) - step
+    return value
+
+
 def handle_constrained_decimal(
     random: Random,
     multiple_of: Decimal | None = None,
@@ -438,8 +467,13 @@ def handle_constrained_decimal(
         method=create_random_decimal,
     )
 
-    return handle_decimal_length(
+    result = handle_decimal_length(
         generated_decimal=generated_decimal,
         max_digits=max_digits,
         decimal_places=decimal_places,
     )
+
+    if result != generated_decimal:
+        result = _clamp_rounded_decimal(result, gt=gt, ge=ge, lt=lt, le=le)
+
+    return result

@@ -429,3 +429,17 @@ def test_zero_to_one_range() -> None:
 
     assert result.fraction >= Decimal(0)
     assert result.fraction <= Decimal(1)
+
+
+@pytest.mark.parametrize("seed", range(50))
+def test_handle_constrained_decimal_rounding_respects_exclusive_bounds(seed: int) -> None:
+    gt, lt = Decimal(1), Decimal("1.03")
+    result = handle_constrained_decimal(random=Random(seed), gt=gt, lt=lt, decimal_places=2)
+    assert gt < result < lt
+
+
+@pytest.mark.parametrize("seed", range(50))
+def test_handle_constrained_decimal_rounding_respects_inclusive_bounds(seed: int) -> None:
+    ge, le = Decimal("0.0051"), Decimal("0.0149")
+    result = handle_constrained_decimal(random=Random(seed), ge=ge, le=le, decimal_places=2)
+    assert ge <= result <= le
