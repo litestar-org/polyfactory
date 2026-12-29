@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import sys
+import textwrap
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, TypeVar, Union
+from types import ModuleType
+from typing import Any, Callable, TypeVar, Union
 
 import pytest
 
@@ -126,6 +129,25 @@ def test_recursive_model_with_forward_ref() -> None:
 
     assert _get_types(result.json_value for result in results) == valid_types
     assert _get_types(result.json_value for result in factory.coverage()) == valid_types
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 requires Python 3.12+")
+@pytest.mark.skipif(pydantic_version.startswith("1"), reason="Pydantic v2+ is required")
+def test_recursive_pep695_type_alias(create_module: Callable[[str], ModuleType]) -> None:
+    module = create_module(
+        textwrap.dedent("""
+            from pydantic import BaseModel
+
+            type Json = None | bool | int | float | str | list[Json] | dict[str, Json]
+
+            class Document(BaseModel):
+                metadata: dict[str, Json]
+        """)
+    )
+    factory = ModelFactory.create_factory(module.Document)
+
+    assert factory.build().metadata is not None
+    assert list(factory.coverage())
 
 
 _T = TypeVar("_T")

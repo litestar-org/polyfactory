@@ -969,7 +969,7 @@ class BaseFactory(ABC, Generic[T]):
                 )
 
             elif (origin := get_type_origin(unwrapped_annotation)) and issubclass(origin, Collection):
-                if not field_meta.children:
+                if field_meta.children is None:
                     msg = "A subclass of Collection should always have children in its field_meta"
                     raise ParameterException(msg)
 
