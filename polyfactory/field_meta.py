@@ -88,14 +88,14 @@ _CHILDREN_INFO = (
 class FieldMeta:
     """Factory field metadata container. This class is used to store the data about a field of a factory's model."""
 
-    __slots__ = ("__dict__", "_children", "annotation", "constraints", "default", "examples", "name", "random")
-
     annotation: Any
     random: Random
     default: Any
     name: str
     constraints: Constraints | None
     examples: list[Any] | None
+    required: bool
+    _children: list[FieldMeta] | None
 
     def __init__(
         self,
@@ -109,21 +109,24 @@ class FieldMeta:
         required: bool = True,
     ) -> None:
         """Create a factory field metadata instance."""
-        check_for_deprecated_parameters(
-            "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
+        if children is not None:
+            check_for_deprecated_parameters(
+                "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
+            )
+
+        # Set together as this is faster, and some factories create field metas on every build.
+        self.__dict__.update(
+            annotation=annotation,
+            _children=children,
+            default=default,
+            name=name,
+            constraints=constraints,
+            examples=examples,
+            required=required,
         )
 
-        self.annotation = annotation
-        self._children = children
-        self.default = default
-        self.name = name
-        self.constraints = constraints
-        self.examples = examples
-        self.required = required
-
     def __setattr__(self, name: str, value: Any) -> None:
-        # A subclass can have a default on the class, which is not a value set on this instance.
-        if name in _REPLACEABLE and hasattr(self, name) and getattr(self, name) is not getattr(type(self), name, None):
+        if name in _REPLACEABLE and name in self.__dict__:
             warnings.warn(
                 f"Setting 'FieldMeta.{name}' is deprecated since polyfactory 3.6 and will be an error in v4. "
                 "Create a changed copy with 'FieldMeta.replace' instead",
@@ -187,9 +190,10 @@ class FieldMeta:
 
         :returns: A field meta instance.
         """
-        check_for_deprecated_parameters(
-            "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
-        )
+        if children is not None:
+            check_for_deprecated_parameters(
+                "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
+            )
 
         annotation = normalize_type(annotation)
         annotated = is_annotated(annotation)
