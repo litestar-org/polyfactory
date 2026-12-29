@@ -777,9 +777,10 @@ This works with every factory, including nested types like <code class="docutils
 </span></pre></div>
 </div>
 </div>
-<p>Custom factories can provide examples by setting <code class="docutils literal notranslate"><span class="pre">examples</span></code> on the
+<p>Custom factories can provide examples by passing <code class="docutils literal notranslate"><span class="pre">examples</span></code> when creating the
 <a class="reference internal" href="../reference/field_meta.html#polyfactory.field_meta.FieldMeta" title="polyfactory.field_meta.FieldMeta"><code class="xref py py-class docutils literal notranslate"><span class="pre">FieldMeta</span></code></a> instances returned by
-<a class="reference internal" href="../reference/factories/base.html#polyfactory.factories.base.BaseFactory.get_model_fields" title="polyfactory.factories.base.BaseFactory.get_model_fields"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_model_fields()</span></code></a>.</p>
+<a class="reference internal" href="../reference/factories/base.html#polyfactory.factories.base.BaseFactory.get_model_fields" title="polyfactory.factories.base.BaseFactory.get_model_fields"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_model_fields()</span></code></a>, or by adding them to existing ones with
+<a class="reference internal" href="../reference/field_meta.html#polyfactory.field_meta.FieldMeta.replace" title="polyfactory.field_meta.FieldMeta.replace"><code class="xref py py-meth docutils literal notranslate"><span class="pre">replace()</span></code></a>.</p>
 </section>
 <section id="validation-aliases-pydantic-v2">
 <h2>Validation Aliases (Pydantic &gt;= V2)<a class="headerlink" href="#validation-aliases-pydantic-v2" title="Link to this heading">¶</a></h2>

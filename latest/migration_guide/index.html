@@ -187,6 +187,8 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#deprecated-in-v3-6">Deprecated in v3.6</a></li>
+<li><a class="reference internal" href="#migrating-from-v2-to-v3">Migrating from v2 to v3</a></li>
 <li><a class="reference internal" href="#sqlalchemyfactory-default-changes">SQLAlchemyFactory Default Changes</a><ul>
 <li><a class="reference internal" href="#default-relationship-behavior">Default Relationship Behavior</a></li>
 </ul>
@@ -253,7 +255,30 @@ data-aria-dark="Switch to auto color mode">
 <p class="admonition-title">Note</p>
 <p>This guide is for an unrelease version of polyfactory.</p>
 </div>
+<section id="deprecated-in-v3-6">
+<h2>Deprecated in v3.6<a class="headerlink" href="#deprecated-in-v3-6" title="Link to this heading">¶</a></h2>
+<p>Passing or setting the <code class="docutils literal notranslate"><span class="pre">children</span></code> of a <code class="docutils literal notranslate"><span class="pre">FieldMeta</span></code> emits a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> and will be an error in v4.
+<code class="docutils literal notranslate"><span class="pre">FieldMeta.from_type</span></code> and <code class="docutils literal notranslate"><span class="pre">FieldMeta.replace</span></code> create them from the annotation, so put their constraints there, e.g.
+<code class="docutils literal notranslate"><span class="pre">FieldMeta.from_type(list[Annotated[int,</span> <span class="pre">Gt(1)]])</span></code>.</p>
+<p>Reading <code class="docutils literal notranslate"><span class="pre">children</span></code> is still supported. It will be a tuple in v4, so don’t rely on it being a list.</p>
+<p><code class="docutils literal notranslate"><span class="pre">FieldMeta</span></code> will be immutable in v4. Setting its other attributes doesn’t emit a warning yet, but will be an error too.
+Create a changed copy with <code class="docutils literal notranslate"><span class="pre">FieldMeta.replace</span></code> instead:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># Before</span>
+</span><span data-line="2"><span class="n">field_meta</span><span class="o">.</span><span class="n">constraints</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;min_length&quot;</span><span class="p">:</span> <span class="mi">3</span><span class="p">}</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="c1"># After</span>
+</span><span data-line="5"><span class="n">field_meta</span> <span class="o">=</span> <span class="n">field_meta</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">constraints</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;min_length&quot;</span><span class="p">:</span> <span class="mi">3</span><span class="p">})</span>
+</span></pre></div>
+</div>
+<p>Pass the arguments of <code class="docutils literal notranslate"><span class="pre">FieldMeta.from_type</span></code> after <code class="docutils literal notranslate"><span class="pre">annotation</span></code> by name, as removing <code class="docutils literal notranslate"><span class="pre">children</span></code> in v4 changes their
+positions.</p>
+<p><code class="docutils literal notranslate"><span class="pre">FieldMeta.from_type(...,</span> <span class="pre">constraints={})</span></code> now means no constraints. Before v3.6 it read them from the annotation, as
+<code class="docutils literal notranslate"><span class="pre">constraints=None</span></code> still does.</p>
+</section>
+<section id="migrating-from-v2-to-v3">
+<h2>Migrating from v2 to v3<a class="headerlink" href="#migrating-from-v2-to-v3" title="Link to this heading">¶</a></h2>
 <p>For v2 to v3 migration, this is largely deprecation internal parameters and updating defaults to be more aligned with common use cases.</p>
+</section>
 <section id="sqlalchemyfactory-default-changes">
 <h2>SQLAlchemyFactory Default Changes<a class="headerlink" href="#sqlalchemyfactory-default-changes" title="Link to this heading">¶</a></h2>
 <p>In the latest version, we’ve made changes to the default behavior of SQLAlchemyFactory to better align with common use cases. Here are the key changes and how to migrate:</p>

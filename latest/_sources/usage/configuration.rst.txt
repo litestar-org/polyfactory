@@ -159,9 +159,10 @@ This works with every factory, including nested types like ``list[Annotated[int,
     :caption: Use Examples Values with msgspec
     :language: python
 
-Custom factories can provide examples by setting ``examples`` on the
+Custom factories can provide examples by passing ``examples`` when creating the
 :class:`~polyfactory.field_meta.FieldMeta` instances returned by
-:meth:`~polyfactory.factories.base.BaseFactory.get_model_fields`.
+:meth:`~polyfactory.factories.base.BaseFactory.get_model_fields`, or by adding them to existing ones with
+:meth:`~polyfactory.field_meta.FieldMeta.replace`.
 
 
 Validation Aliases (Pydantic >= V2)
