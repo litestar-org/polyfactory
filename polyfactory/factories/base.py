@@ -801,10 +801,13 @@ class BaseFactory(ABC, Generic[T]):
         # A union's children carry its constraints, so choose one before applying constraints.
         if (is_union(unwrapped_annotation) or is_union(field_meta.annotation)) and field_meta.children:
             seen_models = build_context["seen_models"]
-            children = [child for child in field_meta.children if child.annotation not in seen_models]
+            children = [
+                child
+                for child in field_meta.children
+                if child.annotation not in seen_models and not cls.is_ignored_type(child.annotation)
+            ]
 
-            # `None` is removed from the children when creating FieldMeta so when `children`
-            # is empty, it must mean that the field meta is an optional type.
+            # Either the field is optional, as `None` is not one of the children, or there is nothing left to build.
             if not children:
                 return None
 
@@ -917,6 +920,7 @@ class BaseFactory(ABC, Generic[T]):
 
         """
         if cls.is_ignored_type(field_meta.annotation):
+            yield None
             return
 
         if not field_meta.required:
@@ -998,7 +1002,7 @@ class BaseFactory(ABC, Generic[T]):
         :param field_meta: FieldMeta instance.
 
         :returns: The members, with ``None`` for ``None`` - or ``None`` to cover the field as a whole, if it is not a
-            union, if its children don't line up with its members, or if a member is an ignored type.
+            union or if its children don't line up with its members. Ignored types are left out.
         """
         annotation, args, children = field_meta.annotation, field_meta.type_args, field_meta.children or []
         if not is_union(get_args(annotation)[0] if is_annotated(annotation) else annotation):
@@ -1008,9 +1012,8 @@ class BaseFactory(ABC, Generic[T]):
         members: list[FieldMeta | None] = list(children)
         if NoneType in args:
             members.insert(args.index(NoneType), None)
-        if any(member is not None and cls.is_ignored_type(member.annotation) for member in members):
-            return None
-        return members
+        # Like when building, the value is `None` if every member is ignored.
+        return [member for member in members if member is None or not cls.is_ignored_type(member.annotation)] or [None]
 
     @classmethod
     def _resolve_forward_references(cls, annotation: Any) -> Any:
