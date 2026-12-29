@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 from inspect import isclass
-from typing import TYPE_CHECKING, Any, Callable, ClassVar, Generic, TypeVar, get_args, get_type_hints
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, Generic, TypeVar, get_type_hints
 
 from polyfactory.exceptions import MissingDependencyException
 from polyfactory.factories.base import BaseFactory
 from polyfactory.field_meta import FieldMeta, Null
-from polyfactory.utils.predicates import is_annotated, is_union
 from polyfactory.value_generators.constrained_numbers import handle_constrained_int
 from polyfactory.value_generators.primitives import create_random_bytes
 
@@ -67,29 +66,14 @@ class MsgspecFactory(BaseFactory[T], Generic[T]):
                 default_value = Null
 
             fields_meta.append(
-                cls._without_unset(
-                    FieldMeta.from_type(
-                        annotation=annotation,
-                        name=field.name,
-                        default=default_value,
-                    ),
+                FieldMeta.from_type(
+                    annotation=annotation,
+                    name=field.name,
+                    default=default_value,
                 ),
             )
         return fields_meta
 
     @classmethod
-    def _without_unset(cls, field_meta: FieldMeta) -> FieldMeta:
-        """Drop ``msgspec.UnsetType`` from a union's children when ``__allow_unset__`` is false.
-
-        A field typed only ``msgspec.UnsetType`` keeps it, so it still generates ``UNSET``.
-        """
-        annotation = field_meta.annotation
-        if is_annotated(annotation):
-            annotation = get_args(annotation)[0]
-        if cls.__allow_unset__ or not field_meta.children or not is_union(annotation):
-            return field_meta
-
-        children = [child for child in field_meta.children if child.annotation is not msgspec.UnsetType]
-        if children:
-            field_meta.children = children
-        return field_meta
+    def _get_skipped_union_types(cls) -> tuple[Any, ...]:
+        return () if cls.__allow_unset__ else (msgspec.UnsetType,)

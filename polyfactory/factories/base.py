@@ -97,6 +97,7 @@ if TYPE_CHECKING:
 T = TypeVar("T")
 U = TypeVar("U")
 F = TypeVar("F", bound="BaseFactory[Any]")
+UnionMember = TypeVar("UnionMember", bound="FieldMeta | None")
 
 
 class BuildContext(TypedDict):
@@ -761,6 +762,21 @@ class BaseFactory(ABC, Generic[T]):
         raise ParameterException(msg)
 
     @classmethod
+    def _get_skipped_union_types(cls) -> tuple[Any, ...]:
+        """Return the types to skip when choosing a union member."""
+        return ()
+
+    @classmethod
+    def _drop_skipped_union_members(cls, field_meta: FieldMeta, members: list[UnionMember]) -> list[UnionMember]:
+        skipped = cls._get_skipped_union_types()
+        if not skipped:
+            return members
+
+        kept = [member for member in members if member is None or unwrap_annotation(member.annotation) not in skipped]
+        # If a required union has no alternatives left, preserve its safe terminal candidates.
+        return kept if kept or is_optional(field_meta.annotation) else members
+
+    @classmethod
     def get_field_value(  # noqa: C901, PLR0911, PLR0912
         cls,
         field_meta: FieldMeta,
@@ -802,6 +818,7 @@ class BaseFactory(ABC, Generic[T]):
         if (is_union(unwrapped_annotation) or is_union(field_meta.annotation)) and field_meta.children:
             seen_models = build_context["seen_models"]
             children = [child for child in field_meta.children if child.annotation not in seen_models]
+            children = cls._drop_skipped_union_members(field_meta, children)
 
             # `None` is removed from the children when creating FieldMeta so when `children`
             # is empty, it must mean that the field meta is an optional type.
@@ -1010,7 +1027,7 @@ class BaseFactory(ABC, Generic[T]):
             members.insert(args.index(NoneType), None)
         if any(member is not None and cls.is_ignored_type(member.annotation) for member in members):
             return None
-        return members
+        return cls._drop_skipped_union_members(field_meta, members)
 
     @classmethod
     def _resolve_forward_references(cls, annotation: Any) -> Any:

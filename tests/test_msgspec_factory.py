@@ -355,6 +355,51 @@ def test_allow_unset(allow_unset: bool) -> None:
     assert all(instance.b is msgspec.UNSET for instance in instances)
 
 
+@pytest.mark.parametrize("allow_unset", (True, False))
+def test_allow_unset_coverage(allow_unset: bool) -> None:
+    class A(Struct):
+        value: Union[str, msgspec.UnsetType]
+
+    factory = MsgspecFactory.create_factory(A, __allow_unset__=allow_unset)
+    values = [instance.value for instance in factory.coverage()]
+
+    assert any(isinstance(value, str) for value in values)
+    assert any(value is msgspec.UNSET for value in values) is allow_unset
+
+
+def test_disallow_unset_preserves_optional_none_in_coverage() -> None:
+    class A(Struct):
+        value: Union[str, None, msgspec.UnsetType]
+
+    factory = MsgspecFactory.create_factory(A, __allow_unset__=False)
+    values = [instance.value for instance in factory.coverage()]
+
+    assert None in values
+    assert any(isinstance(value, str) for value in values)
+    assert msgspec.UNSET not in values
+
+
+def test_disallow_unset_in_nested_union() -> None:
+    class A(Struct):
+        items: list[Union[str, msgspec.UnsetType]]
+
+    factory = MsgspecFactory.create_factory(A, __allow_unset__=False, __randomize_collection_length__=False)
+    factory.seed_random(19)
+    for instances in (factory.batch(20), list(factory.coverage())):
+        assert instances
+        assert all(instance.items and all(isinstance(item, str) for item in instance.items) for instance in instances)
+
+
+class RecursiveUnsetStruct(Struct):
+    child: Union["RecursiveUnsetStruct", msgspec.UnsetType]
+
+
+def test_disallow_unset_keeps_safe_recursive_terminal() -> None:
+    factory = MsgspecFactory.create_factory(RecursiveUnsetStruct, __allow_unset__=False)
+
+    assert factory.build().child is msgspec.UNSET
+
+
 def test_allow_unset_keeps_fixed_tuple_and_annotated_union() -> None:
     class A(Struct):
         pair: tuple[str, msgspec.UnsetType]
