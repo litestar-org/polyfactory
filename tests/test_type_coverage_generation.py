@@ -415,18 +415,23 @@ def test_union_members_with_examples_cover_none_in_written_order() -> None:
     assert values == ["a", "b", None]
 
 
-def test_ignored_union_member_is_still_covered() -> None:
-    @dataclass
-    class Model:
-        either: Union[int, str]
-        maybe: Optional[str]  # noqa: UP045
+@pytest.mark.parametrize(
+    ("annotation", "expected"),
+    [
+        (Union[int, str], {int}),
+        (Union[int, str, None], {int, NoneType}),
+        (Optional[str], {NoneType}),
+        (Union[str, bytes], {NoneType}),
+        (str, {NoneType}),
+    ],
+)
+def test_ignored_types_are_not_generated(annotation: Any, expected: set[type]) -> None:
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", annotation)])
 
-    class Factory(DataclassFactory[Model]):
         @classmethod
         def is_ignored_type(cls, value: Any) -> bool:
-            return value is str or super().is_ignored_type(value)
+            return value in (str, bytes) or super().is_ignored_type(value)
 
-    results = list(Factory.coverage())
-
-    assert {type(result.either) for result in results} == {int, str}
-    assert [type(result.maybe) for result in results] == [str, NoneType]
+    assert {type(result.value) for result in Factory.coverage()} == expected
+    assert {type(result.value) for result in Factory.batch(100)} == expected
