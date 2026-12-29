@@ -15,7 +15,8 @@ from typing_extensions import Literal, get_args
 from polyfactory.exceptions import ConfigurationException, MissingDependencyException
 from polyfactory.factories.base import BaseFactory, BuildContext
 from polyfactory.factories.base import BuildContext as BaseBuildContext
-from polyfactory.field_meta import Constraints, FieldMeta, Null
+from polyfactory.field_meta import _CHILDREN_INFO, Constraints, FieldMeta, Null
+from polyfactory.utils.deprecation import check_for_deprecated_parameters
 from polyfactory.utils.helpers import unwrap_new_type, unwrap_optional
 from polyfactory.utils.normalize_type import normalize_type
 from polyfactory.utils.predicates import is_annotated, is_optional, is_safe_subclass
@@ -132,15 +133,18 @@ class PydanticFieldMeta(FieldMeta):
         examples: list[Any] | None = None,
         required: bool = True,
     ) -> None:
+        check_for_deprecated_parameters(
+            "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
+        )
         super().__init__(
             name=name,
             annotation=annotation,
             default=default,
-            children=children,
             constraints=constraints,
             examples=examples,
             required=required,
         )
+        self._children = children
 
     @classmethod
     def from_field_info(
@@ -312,15 +316,16 @@ class PydanticFieldMeta(FieldMeta):
 
         examples = None
 
-        return PydanticFieldMeta(
+        field = PydanticFieldMeta(
             name=name,
             annotation=annotation,  # pyright: ignore[reportArgumentType]
-            children=children or None,
             default=default_value,
             constraints=cast("PydanticConstraints", {k: v for k, v in constraints.items() if v is not None}) or None,
             examples=examples,
             required=required,
         )
+        field._children = children or None
+        return field
 
     if not _IS_PYDANTIC_V1:
 

@@ -26,6 +26,7 @@ def warn_deprecation(
     alternative: str | None = None,
     info: str | None = None,
     pending: bool = False,
+    stacklevel: int = 2,
 ) -> None:
     """Warn about a call to a (soon to be) deprecated function.
 
@@ -37,6 +38,7 @@ def warn_deprecation(
         info: Additional information.
         pending: Use ``PendingDeprecationWarning`` instead of ``DeprecationWarning``.
         kind: Type of the deprecated thing.
+        stacklevel: Which caller to report the warning at, as in ``warnings.warn``.
     """
     parts = []
 
@@ -67,7 +69,7 @@ def warn_deprecation(
     text = ". ".join(parts)
     warning_class = PendingDeprecationWarning if pending else DeprecationWarning
 
-    warn(text, warning_class, stacklevel=2)
+    warn(text, warning_class, stacklevel=stacklevel)
 
 
 def deprecated(
@@ -148,4 +150,5 @@ def check_for_deprecated_parameters(
             pending=pending,
             removal_in=removal_in,
             kind="parameter",
+            stacklevel=4,  # the caller of the function with the deprecated parameter
         )
