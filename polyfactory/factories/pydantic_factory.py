@@ -312,15 +312,16 @@ class PydanticFieldMeta(FieldMeta):
 
         examples = None
 
-        return PydanticFieldMeta(
+        field = PydanticFieldMeta(
             name=name,
             annotation=annotation,  # pyright: ignore[reportArgumentType]
-            children=children or None,
             default=default_value,
             constraints=cast("PydanticConstraints", {k: v for k, v in constraints.items() if v is not None}) or None,
             examples=examples,
             required=required,
         )
+        field._children = children or None
+        return field
 
     if not _IS_PYDANTIC_V1:
 

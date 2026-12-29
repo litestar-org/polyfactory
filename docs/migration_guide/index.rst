@@ -4,6 +4,27 @@ Migration Guide
 .. note::
    This guide is for an unrelease version of polyfactory.
 
+Deprecated in v3.6
+------------------
+
+``FieldMeta`` will be immutable in v4. These now emit a ``DeprecationWarning`` and will be an error in v4:
+
+- Setting an attribute of an existing ``FieldMeta``. Create a changed copy with ``FieldMeta.replace`` instead:
+
+  .. code-block:: python
+
+      # Before
+      field_meta.constraints = {"min_length": 3}
+
+      # After
+      field_meta = field_meta.replace(constraints={"min_length": 3})
+
+- Passing or setting ``children``. Children are created from the annotation, so put
+  their constraints there, e.g. ``list[Annotated[int, Gt(1)]]``.
+
+Migrating from v2 to v3
+-----------------------
+
 For v2 to v3 migration, this is largely deprecation internal parameters and updating defaults to be more aligned with common use cases.
 
 SQLAlchemyFactory Default Changes

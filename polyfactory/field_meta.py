@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import functools
+import warnings
 from collections.abc import Hashable, Mapping
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 
-from typing_extensions import get_args, get_origin
+from typing_extensions import deprecated, get_args, get_origin
 
 from polyfactory.constants import TYPE_MAPPING
+from polyfactory.utils.deprecation import check_for_deprecated_parameters
 from polyfactory.utils.helpers import (
     get_annotation_metadata,
     is_dataclass_instance,
@@ -25,7 +27,7 @@ if TYPE_CHECKING:
     from random import Random
     from re import Pattern
 
-    from typing_extensions import NotRequired, Self
+    from typing_extensions import NotRequired, Self, Unpack
 
 
 class Null:
@@ -65,14 +67,28 @@ class Constraints(TypedDict):
     uuid_version: NotRequired[Literal[1, 3, 4, 5]]
 
 
+class FieldMetaChanges(TypedDict, total=False):
+    """The attributes that :meth:`FieldMeta.replace` can change."""
+
+    annotation: Any
+    constraints: Constraints | None
+    default: Any
+    examples: list[Any] | None
+    name: str
+    required: bool
+
+
+_REPLACEABLE = tuple(FieldMetaChanges.__annotations__)
+_CHILDREN_INFO = "Put constraints on children in the annotation instead, e.g. 'list[Annotated[int, Gt(1)]]'"
+
+
 class FieldMeta:
     """Factory field metadata container. This class is used to store the data about a field of a factory's model."""
 
-    __slots__ = ("__dict__", "annotation", "children", "constraints", "default", "examples", "name", "random")
+    __slots__ = ("__dict__", "_children", "annotation", "constraints", "default", "examples", "name", "random")
 
     annotation: Any
     random: Random
-    children: list[FieldMeta] | None
     default: Any
     name: str
     constraints: Constraints | None
@@ -90,13 +106,42 @@ class FieldMeta:
         required: bool = True,
     ) -> None:
         """Create a factory field metadata instance."""
+        check_for_deprecated_parameters(
+            "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
+        )
+
         self.annotation = annotation
-        self.children = children
+        self._children = children
         self.default = default
         self.name = name
         self.constraints = constraints
         self.examples = examples
         self.required = required
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in _REPLACEABLE and hasattr(self, name):
+            warnings.warn(
+                f"Setting 'FieldMeta.{name}' is deprecated since polyfactory 3.6 and will be an error in v4. "
+                "Create a changed copy with 'FieldMeta.replace' instead",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+        super().__setattr__(name, value)
+
+    @property
+    def children(self) -> list[FieldMeta] | None:
+        """The field metas of the annotation's type arguments, if any."""
+        return self._children
+
+    @children.setter
+    @deprecated(
+        "Setting 'FieldMeta.children' is deprecated since polyfactory 3.6 and will be an error in v4. "
+        "Children are created from the annotation, so put their constraints there, "
+        "e.g. 'list[Annotated[int, Gt(1)]]'",
+        stacklevel=2,  # skip `__setattr__`
+    )
+    def children(self, children: list[FieldMeta] | None) -> None:
+        self._children = children
 
     def __repr__(self) -> str:
         """Return a string representation of the field meta."""
@@ -132,17 +177,22 @@ class FieldMeta:
         :param annotation: A type annotation.
         :param name: Field name
         :param default: Default value, if any.
-        :param constraints: A dictionary of constraints, if any.
+        :param constraints: A dictionary of constraints, if any. If ``None``, they are read from the annotation.
+        :param children: Deprecated. Children are created from the annotation.
         :param examples: A list of example values, if any.
 
         :returns: A field meta instance.
         """
+        check_for_deprecated_parameters(
+            "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
+        )
+
         annotation = normalize_type(annotation)
         annotated = is_annotated(annotation)
-        if not constraints and annotated:
+        if constraints is None and annotated:
             metadata = cls.get_constraints_metadata(annotation)
             constraints = cls.parse_constraints(metadata)
-        elif not constraints and is_new_type(annotation) and is_annotated(supertype := unwrap_new_type(annotation)):
+        elif constraints is None and is_new_type(annotation) and is_annotated(supertype := unwrap_new_type(annotation)):
             # A NewType keeps the constraints of the annotated type it wraps.
             constraints = cls.parse_constraints(cls.get_constraints_metadata(supertype))
 
@@ -159,26 +209,42 @@ class FieldMeta:
             annotation=annotation,
             name=name,
             default=default,
-            children=children,
             constraints=constraints,
             examples=examples,
             required=required,
         )
 
-        if field.type_args and not field.children:
-            field.children = [
+        if field.type_args and not children:
+            children = [
                 cls.from_type(annotation=unwrap_new_type(arg), name=name)
                 for arg in field.type_args
                 if arg is not NoneType
             ]
             if constraints and is_union(get_args(annotation)[0] if annotated else annotation):
                 # Constraints on a union apply to each of its members, under the member's own.
-                field.children = [
+                children = [
                     cls.from_type(
                         annotation=child.annotation, name=name, constraints={**constraints, **(child.constraints or {})}
                     )
-                    for child in field.children
+                    for child in children
                 ]
+        field._children = children
+        return field
+
+    def replace(self, **changes: Unpack[FieldMetaChanges]) -> Self:
+        """Create a copy of this field meta with some attributes changed.
+
+        The children are created again if the name, annotation or constraints change. Constraints are kept when only the
+        annotation changes. Pass ``constraints=None`` to read them from the annotation, or ``{}`` for none.
+
+        :param changes: The attributes to change.
+
+        :returns: A new field meta instance.
+        """
+        values = {name: getattr(self, name) for name in _REPLACEABLE}
+        field = self.from_type(**{**values, **changes})
+        if not changes.keys() & {"annotation", "constraints", "name"}:
+            field._children = self._children
         return field
 
     @classmethod
