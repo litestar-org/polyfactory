@@ -23,11 +23,14 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          version: "0.5.4"
           enable-cache: true
 
       - name: Build package
         run: uv build
+
+      - name: Check version matches tag
+        if: github.event_name == 'release'
+        run: test -f "dist/polyfactory-${GITHUB_REF_NAME#v}.tar.gz"
 
       - name: Publish package distributions to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
@@ -48,7 +51,6 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          version: "0.5.4"
           enable-cache: true
 
       - name: Install dependencies
