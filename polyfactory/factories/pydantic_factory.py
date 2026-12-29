@@ -446,11 +446,16 @@ class ModelFactory(BaseFactory[T], Generic[T]):
     ) -> Any:
         constraints = cast("PydanticConstraints", field_meta.constraints)
 
-        if constraints.pop("json", None):
-            value = cls.get_field_value(
-                field_meta, field_build_parameters=field_build_parameters, build_context=build_context
+        if constraints.get("json"):
+            parsed_field_meta = PydanticFieldMeta.from_type(
+                annotation,
+                name=field_meta.name,
+                constraints=cast("Constraints", {key: value for key, value in constraints.items() if key != "json"}),
             )
-            return to_json(value)  # pyright: ignore[reportPossiblyUnboundVariable]
+            value = cls.get_field_value(
+                parsed_field_meta, field_build_parameters=field_build_parameters, build_context=build_context
+            )
+            return value if value is Null else to_json(value)  # pyright: ignore[reportPossiblyUnboundVariable]
 
         return super().get_constrained_field_value(
             annotation, field_meta, field_build_parameters=field_build_parameters, build_context=build_context
