@@ -1012,8 +1012,9 @@ class BaseFactory(ABC, Generic[T]):
         members: list[FieldMeta | None] = list(children)
         if NoneType in args:
             members.insert(args.index(NoneType), None)
-        # Like when building, the value is `None` if every member is ignored.
-        return [member for member in members if member is None or not cls.is_ignored_type(member.annotation)] or [None]
+        members = [member for member in members if member is None or not cls.is_ignored_type(member.annotation)]
+        # Coverage needs at least one value, so give `None` if every member is ignored, as `build` does.
+        return members or [None]
 
     @classmethod
     def _resolve_forward_references(cls, annotation: Any) -> Any:
