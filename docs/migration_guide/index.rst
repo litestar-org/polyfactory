@@ -22,6 +22,11 @@ Deprecated in v3.6
 - Passing or setting ``children``. Children are created from the annotation, so put
   their constraints there, e.g. ``list[Annotated[int, Gt(1)]]``.
 
+Reading ``children`` is still supported. It will be a tuple in v4, so don't rely on it being a list.
+
+Pass the arguments of ``FieldMeta.from_type`` after ``annotation`` by name, as removing ``children`` in v4 changes their
+positions.
+
 Migrating from v2 to v3
 -----------------------
 
