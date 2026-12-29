@@ -323,73 +323,80 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="69"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a random bytes given the constraints.</span>
 </span><span data-line="70">
 </span><span data-line="71"><span class="sd">    :param random: An instance of random.</span>
-</span><span data-line="72"><span class="sd">    :param min_length: A minimum length.</span>
-</span><span data-line="73"><span class="sd">    :param max_length: A maximum length.</span>
-</span><span data-line="74"><span class="sd">    :param lower_case: Whether to lowercase the result.</span>
-</span><span data-line="75"><span class="sd">    :param upper_case: Whether to uppercase the result.</span>
-</span><span data-line="76">
-</span><span data-line="77"><span class="sd">    :returns: A random byte-string.</span>
-</span><span data-line="78"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="79">    <span class="k">if</span> <span class="n">min_length</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="80">        <span class="n">min_length</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="81">    <span class="k">if</span> <span class="n">max_length</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="82">        <span class="n">max_length</span> <span class="o">=</span> <span class="n">min_length</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">*</span> <span class="mi">2</span>
-</span><span data-line="83">
-</span><span data-line="84">    <span class="n">length</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="n">min_length</span><span class="p">,</span> <span class="n">max_length</span><span class="p">)</span>
-</span><span data-line="85">    <span class="n">result</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span> <span class="k">if</span> <span class="n">length</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">hexlify</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">getrandbits</span><span class="p">(</span><span class="n">length</span> <span class="o">*</span> <span class="mi">8</span><span class="p">)</span><span class="o">.</span><span class="n">to_bytes</span><span class="p">(</span><span class="n">length</span><span class="p">,</span> <span class="s2">&quot;little&quot;</span><span class="p">))</span>
-</span><span data-line="86">
-</span><span data-line="87">    <span class="k">if</span> <span class="n">lower_case</span><span class="p">:</span>
-</span><span data-line="88">        <span class="n">result</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-</span><span data-line="89">    <span class="k">elif</span> <span class="n">upper_case</span><span class="p">:</span>
-</span><span data-line="90">        <span class="n">result</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
-</span><span data-line="91">
-</span><span data-line="92">    <span class="k">if</span> <span class="n">max_length</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_length</span><span class="p">:</span>
-</span><span data-line="93">        <span class="n">end</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="n">min_length</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span> <span class="n">max_length</span><span class="p">)</span>
-</span><span data-line="94">        <span class="k">return</span> <span class="n">result</span><span class="p">[:</span><span class="n">end</span><span class="p">]</span>
-</span><span data-line="95">
-</span><span data-line="96">    <span class="k">return</span> <span class="n">result</span></div>
-
-</span><span data-line="97">
+</span><span data-line="72"><span class="sd">    :param min_length: A minimum length. ``None`` keeps an unconstrained</span>
+</span><span data-line="73"><span class="sd">        generator unbounded from below; with a ``max_length`` it floors the</span>
+</span><span data-line="74"><span class="sd">        result at 4 characters (or at ``max_length``) instead of allowing</span>
+</span><span data-line="75"><span class="sd">        an empty value.</span>
+</span><span data-line="76"><span class="sd">    :param max_length: A maximum length.</span>
+</span><span data-line="77"><span class="sd">    :param lower_case: Whether to lowercase the result.</span>
+</span><span data-line="78"><span class="sd">    :param upper_case: Whether to uppercase the result.</span>
+</span><span data-line="79">
+</span><span data-line="80"><span class="sd">    :returns: A random byte-string.</span>
+</span><span data-line="81"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="82">    <span class="k">if</span> <span class="n">min_length</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="83">        <span class="c1"># An unconstrained value comes from ``faker.pystr()``, which never</span>
+</span><span data-line="84">        <span class="c1"># returns fewer than 4 characters. A max-length constraint must not</span>
+</span><span data-line="85">        <span class="c1"># turn generated strings into empties: an empty value collides on a</span>
+</span><span data-line="86">        <span class="c1"># unique column and looks like a factory bug rather than a constraint.</span>
+</span><span data-line="87">        <span class="n">min_length</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">max_length</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="n">max_length</span><span class="p">)</span>
+</span><span data-line="88">    <span class="k">if</span> <span class="n">max_length</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="89">        <span class="n">max_length</span> <span class="o">=</span> <span class="n">min_length</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">*</span> <span class="mi">2</span>
+</span><span data-line="90">
+</span><span data-line="91">    <span class="n">length</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="n">min_length</span><span class="p">,</span> <span class="n">max_length</span><span class="p">)</span>
+</span><span data-line="92">    <span class="n">result</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span> <span class="k">if</span> <span class="n">length</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">hexlify</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">getrandbits</span><span class="p">(</span><span class="n">length</span> <span class="o">*</span> <span class="mi">8</span><span class="p">)</span><span class="o">.</span><span class="n">to_bytes</span><span class="p">(</span><span class="n">length</span><span class="p">,</span> <span class="s2">&quot;little&quot;</span><span class="p">))</span>
+</span><span data-line="93">
+</span><span data-line="94">    <span class="k">if</span> <span class="n">lower_case</span><span class="p">:</span>
+</span><span data-line="95">        <span class="n">result</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span><span data-line="96">    <span class="k">elif</span> <span class="n">upper_case</span><span class="p">:</span>
+</span><span data-line="97">        <span class="n">result</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
 </span><span data-line="98">
+</span><span data-line="99">    <span class="k">if</span> <span class="n">max_length</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_length</span><span class="p">:</span>
+</span><span data-line="100">        <span class="n">end</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="n">min_length</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span> <span class="n">max_length</span><span class="p">)</span>
+</span><span data-line="101">        <span class="k">return</span> <span class="n">result</span><span class="p">[:</span><span class="n">end</span><span class="p">]</span>
+</span><span data-line="102">
+</span><span data-line="103">    <span class="k">return</span> <span class="n">result</span></div>
+
+</span><span data-line="104">
+</span><span data-line="105">
 <div class="viewcode-block" id="create_random_string">
 <a class="viewcode-back" href="../../../reference/value_generators/primitives.html#polyfactory.value_generators.primitives.create_random_string">[docs]</a>
-</span><span data-line="99"><span class="k">def</span><span class="w"> </span><span class="nf">create_random_string</span><span class="p">(</span>
-</span><span data-line="100">    <span class="n">random</span><span class="p">:</span> <span class="n">Random</span><span class="p">,</span>
-</span><span data-line="101">    <span class="n">min_length</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="102">    <span class="n">max_length</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="103">    <span class="n">lower_case</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="104">    <span class="n">upper_case</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="105"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="106"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a random string given the constraints.</span>
-</span><span data-line="107">
-</span><span data-line="108"><span class="sd">    :param random: An instance of random.</span>
-</span><span data-line="109"><span class="sd">    :param min_length: A minimum length.</span>
-</span><span data-line="110"><span class="sd">    :param max_length: A maximum length.</span>
-</span><span data-line="111"><span class="sd">    :param lower_case: Whether to lowercase the result.</span>
-</span><span data-line="112"><span class="sd">    :param upper_case: Whether to uppercase the result.</span>
-</span><span data-line="113">
-</span><span data-line="114"><span class="sd">    :returns: A random string.</span>
-</span><span data-line="115"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="116">    <span class="k">return</span> <span class="n">create_random_bytes</span><span class="p">(</span>
-</span><span data-line="117">        <span class="n">random</span><span class="o">=</span><span class="n">random</span><span class="p">,</span>
-</span><span data-line="118">        <span class="n">min_length</span><span class="o">=</span><span class="n">min_length</span><span class="p">,</span>
-</span><span data-line="119">        <span class="n">max_length</span><span class="o">=</span><span class="n">max_length</span><span class="p">,</span>
-</span><span data-line="120">        <span class="n">lower_case</span><span class="o">=</span><span class="n">lower_case</span><span class="p">,</span>
-</span><span data-line="121">        <span class="n">upper_case</span><span class="o">=</span><span class="n">upper_case</span><span class="p">,</span>
-</span><span data-line="122">    <span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span></div>
+</span><span data-line="106"><span class="k">def</span><span class="w"> </span><span class="nf">create_random_string</span><span class="p">(</span>
+</span><span data-line="107">    <span class="n">random</span><span class="p">:</span> <span class="n">Random</span><span class="p">,</span>
+</span><span data-line="108">    <span class="n">min_length</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="109">    <span class="n">max_length</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="110">    <span class="n">lower_case</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="111">    <span class="n">upper_case</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="112"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="113"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a random string given the constraints.</span>
+</span><span data-line="114">
+</span><span data-line="115"><span class="sd">    :param random: An instance of random.</span>
+</span><span data-line="116"><span class="sd">    :param min_length: A minimum length.</span>
+</span><span data-line="117"><span class="sd">    :param max_length: A maximum length.</span>
+</span><span data-line="118"><span class="sd">    :param lower_case: Whether to lowercase the result.</span>
+</span><span data-line="119"><span class="sd">    :param upper_case: Whether to uppercase the result.</span>
+</span><span data-line="120">
+</span><span data-line="121"><span class="sd">    :returns: A random string.</span>
+</span><span data-line="122"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="123">    <span class="k">return</span> <span class="n">create_random_bytes</span><span class="p">(</span>
+</span><span data-line="124">        <span class="n">random</span><span class="o">=</span><span class="n">random</span><span class="p">,</span>
+</span><span data-line="125">        <span class="n">min_length</span><span class="o">=</span><span class="n">min_length</span><span class="p">,</span>
+</span><span data-line="126">        <span class="n">max_length</span><span class="o">=</span><span class="n">max_length</span><span class="p">,</span>
+</span><span data-line="127">        <span class="n">lower_case</span><span class="o">=</span><span class="n">lower_case</span><span class="p">,</span>
+</span><span data-line="128">        <span class="n">upper_case</span><span class="o">=</span><span class="n">upper_case</span><span class="p">,</span>
+</span><span data-line="129">    <span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span></div>
 
-</span><span data-line="123">
-</span><span data-line="124">
+</span><span data-line="130">
+</span><span data-line="131">
 <div class="viewcode-block" id="create_random_boolean">
 <a class="viewcode-back" href="../../../reference/value_generators/primitives.html#polyfactory.value_generators.primitives.create_random_boolean">[docs]</a>
-</span><span data-line="125"><span class="k">def</span><span class="w"> </span><span class="nf">create_random_boolean</span><span class="p">(</span><span class="n">random</span><span class="p">:</span> <span class="n">Random</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="126"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a random boolean value.</span>
-</span><span data-line="127">
-</span><span data-line="128"><span class="sd">    :param random: An instance of random.</span>
-</span><span data-line="129">
-</span><span data-line="130"><span class="sd">    :returns: A random boolean.</span>
-</span><span data-line="131"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="132">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">getrandbits</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span></div>
+</span><span data-line="132"><span class="k">def</span><span class="w"> </span><span class="nf">create_random_boolean</span><span class="p">(</span><span class="n">random</span><span class="p">:</span> <span class="n">Random</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="133"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a random boolean value.</span>
+</span><span data-line="134">
+</span><span data-line="135"><span class="sd">    :param random: An instance of random.</span>
+</span><span data-line="136">
+</span><span data-line="137"><span class="sd">    :returns: A random boolean.</span>
+</span><span data-line="138"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="139">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">getrandbits</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
