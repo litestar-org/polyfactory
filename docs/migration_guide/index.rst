@@ -24,6 +24,9 @@ Create a changed copy with ``FieldMeta.replace`` instead:
     # After
     field_meta = field_meta.replace(constraints={"min_length": 3})
 
+Reading ``FieldMeta.type_args`` emits a ``DeprecationWarning`` and it will be removed in v4. Use ``FieldMeta.children`` for
+the types a value contains, or ``typing.get_args(field_meta.type)`` for all arguments.
+
 Pass the arguments of ``FieldMeta.from_type`` after ``annotation`` by name, as removing ``children`` in v4 changes their
 positions.
 

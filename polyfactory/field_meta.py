@@ -148,15 +148,24 @@ class FieldMeta:
         return f"FieldMeta(name={self.name!r}, annotation={self.annotation!r}, default={self.default!r}, children={self.children!r}, constraints={self.constraints!r})"
 
     @property
+    def _type_args(self) -> tuple[Any, ...]:
+        # Abstract collections are made concrete.
+        return tuple(
+            TYPE_MAPPING.get(arg, arg) if isinstance(arg, Hashable) else arg  # type: ignore[call-overload]
+            for arg in get_args(self.type)
+        )
+
+    @property
+    @deprecated(
+        "'FieldMeta.type_args' is deprecated since polyfactory 3.6 and will be removed in v4. Use 'FieldMeta.children', or "
+        "'typing.get_args(field_meta.type)' for all arguments"
+    )
     def type_args(self) -> tuple[Any, ...]:
         """Return the normalized type args of the annotation, if any.
 
         :returns: a tuple of types.
         """
-        return tuple(
-            TYPE_MAPPING.get(arg, arg) if isinstance(arg, Hashable) else arg  # type: ignore[call-overload]
-            for arg in get_args(self.type)
-        )
+        return self._type_args
 
     @classmethod
     def from_type(
@@ -214,7 +223,7 @@ class FieldMeta:
         )
 
         children = children or field._children
-        if not children and (type_args := field.type_args):
+        if not children and (type_args := field._type_args):
             children = [
                 cls.from_type(annotation=unwrap_new_type(arg), name=name) for arg in type_args if arg is not NoneType
             ]

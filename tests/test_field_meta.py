@@ -24,14 +24,12 @@ def test_replace_returns_changed_copy() -> None:
     assert replaced.required is False
 
 
-def test_replace_annotation_updates_type_args_and_children() -> None:
+def test_replace_annotation_updates_children() -> None:
     field_meta = FieldMeta.from_type(list[int], name="a", constraints={"min_length": 2})
-    assert field_meta.type_args == (int,)
 
     replaced = field_meta.replace(annotation=list[Annotated[str, MinLen(3)]])
 
     assert replaced.constraints == {"min_length": 2}
-    assert replaced.type_args == (Annotated[str, MinLen(3)],)
     assert replaced.children
     assert replaced.children[0].constraints == {"min_length": 3}
     assert field_meta.children
@@ -101,3 +99,13 @@ def test_subclass_with_own_children() -> None:
     assert ["children" in str(warning.message) for warning in record] == [True]
     assert field_meta.children
     assert field_meta.children[0].annotation is str
+
+
+def test_type_args_is_deprecated() -> None:
+    field_meta = FieldMeta.from_type(Annotated[list[int], MinLen(1)])
+
+    with pytest.warns(DeprecationWarning, match="type_args") as record:
+        type_args = field_meta.type_args
+
+    assert type_args == (int,)
+    assert [warning.filename for warning in record] == [__file__]
