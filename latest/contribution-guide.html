@@ -330,20 +330,17 @@ referencing external libraries</p></li>
 <section id="creating-a-new-release">
 <h2>Creating a new release<a class="headerlink" href="#creating-a-new-release" title="Link to this heading">¶</a></h2>
 <ol class="arabic">
-<li><dl>
-<dt>Run <cite>make release</cite> to bump version and commit.</dt><dd><div class="admonition note">
+<li><p>On an up-to-date <code class="docutils literal notranslate"><span class="pre">main</span></code>, run <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">release</span></code>. It works out the next version, updates it and the changelog on a
+new branch and opens a pull request.</p>
+<div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The version should follow <a class="reference external" href="https://semver.org/">semantic versioning</a> and <a class="reference external" href="https://www.python.org/dev/peps/pep-0440/">PEP 440</a>.</p>
 </div>
-</dd>
-</dl>
 </li>
-<li><p>Push and create PR.</p></li>
-<li><p>In GitHub go to the <a class="reference external" href="https://github.com/litestar-org/polyfactory/releases">releases tab</a></p></li>
-<li><p>Pick “<a class="reference external" href="https://github.com/litestar-org/polyfactory/releases/new">Draft a new release</a>”</p></li>
-<li><p>Give it a title and a tag, both <code class="docutils literal notranslate"><span class="pre">vX.X.X</span></code></p></li>
-<li><p>Fill in the release description. You can let GitHub do it for you and then edit as needed.</p></li>
-<li><p>Publish the release.</p></li>
+<li><p>Review and merge the pull request.</p></li>
+<li><p>Run <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">release-draft</span></code> to create a draft release on GitHub.</p></li>
+<li><p>Open the draft from the <a class="reference external" href="https://github.com/litestar-org/polyfactory/releases">releases tab</a>, edit the description as
+needed and publish it. This creates the tag.</p></li>
 <li><p>Go to <a class="reference external" href="https://github.com/litestar-org/polyfactory/actions">Actions</a> and approve the workflow</p></li>
 <li><p>Check that the workflow runs successfully</p></li>
 </ol>
