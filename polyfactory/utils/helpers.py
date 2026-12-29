@@ -3,11 +3,12 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import is_dataclass
-from typing import Any
+from typing import Annotated, Any
 
 from typing_extensions import get_args, get_origin
 
 from polyfactory.constants import TYPE_MAPPING
+from polyfactory.utils.normalize_type import normalize_type
 from polyfactory.utils.predicates import (
     is_annotated,
     is_new_type,
@@ -65,6 +66,27 @@ def unwrap_annotation(annotation: Any) -> Any:
     return annotation
 
 
+def unwrap_to_type(annotation: Any) -> Any:
+    """Look through NewTypes, ``Annotated`` and type aliases. Unlike ``unwrap_annotation``, this keeps ``Optional``.
+
+    :param annotation: A type annotation.
+
+    :returns: The type it stands for.
+    """
+    # A shortcut for classes, as most fields are.
+    while not isinstance(annotation, type):
+        origin = get_origin(annotation)
+        if origin is Annotated:
+            annotation = get_args(annotation)[0]
+        elif is_type_alias(origin) or is_type_alias(annotation):
+            annotation = normalize_type(annotation)
+        elif is_new_type(annotation):
+            annotation = unwrap_new_type(annotation)
+        else:
+            break
+    return annotation
+
+
 def flatten_annotation(annotation: Any) -> list[Any]:
     """Flattens an annotation into an array of possible types. For example:
 
@@ -72,24 +94,19 @@ def flatten_annotation(annotation: Any) -> list[Any]:
     * Optional[str] → [str, None]
     * Union[str, Optional[int]] → [str, int, None]
     * NewType('UserId', int) → [int]
+    * TypeAliasType('Alias', int) → [int]
 
     :param annotation: A type annotation.
 
     :returns: The flattened annotations.
     """
+    annotation = unwrap_to_type(annotation)
+    if not is_union(annotation):
+        return [annotation]
+
     flat = []
-    if is_new_type(annotation):
-        flat.extend(flatten_annotation(unwrap_new_type(annotation)))
-    elif is_optional(annotation):
-        for a in get_args(annotation):
-            flat.extend(flatten_annotation(a))
-    elif is_annotated(annotation):
-        flat.extend(flatten_annotation(get_args(annotation)[0]))
-    elif is_union(annotation):
-        for a in get_args(annotation):
-            flat.extend(flatten_annotation(a))
-    else:
-        flat.append(annotation)
+    for arg in get_args(annotation):
+        flat.extend(flatten_annotation(arg))
 
     return flat
 

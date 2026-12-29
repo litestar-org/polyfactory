@@ -17,7 +17,7 @@ from polyfactory.factories.base import BaseFactory, BuildContext
 from polyfactory.factories.base import BuildContext as BaseBuildContext
 from polyfactory.field_meta import _CHILDREN_INFO, Constraints, FieldMeta, Null
 from polyfactory.utils.deprecation import check_for_deprecated_parameters
-from polyfactory.utils.helpers import unwrap_new_type, unwrap_optional
+from polyfactory.utils.helpers import unwrap_new_type, unwrap_optional, unwrap_to_type
 from polyfactory.utils.normalize_type import normalize_type
 from polyfactory.utils.predicates import is_annotated, is_optional, is_safe_subclass
 from polyfactory.utils.types import NoneType
@@ -290,8 +290,9 @@ class PydanticFieldMeta(FieldMeta):
         children: list[FieldMeta] = []
 
         # Refer #412.
-        args = get_args(model_field.annotation)
-        if is_optional(model_field.annotation) and len(args) == 2:  # noqa: PLR2004
+        field_type = unwrap_to_type(model_field.annotation)
+        args = get_args(field_type)
+        if is_optional(field_type) and len(args) == 2:  # noqa: PLR2004
             child_annotation = args[0] if args[0] is not NoneType else args[1]
             # A union's children carry its constraints.
             child_constraints = {key: value for key, value in constraints.items() if value is not None}

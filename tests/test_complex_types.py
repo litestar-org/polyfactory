@@ -1,6 +1,7 @@
+import typing
 from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, make_dataclass
 from enum import Enum
 from typing import (
     Any,
@@ -206,3 +207,20 @@ def test_build_with_callable() -> None:
     factory = DataclassFactory.create_factory(A)
     with pytest.raises(ParameterException, match="Unsupported type:"):
         factory.build()
+
+
+@pytest.mark.parametrize("randomize", (True, False))
+@pytest.mark.parametrize(
+    ("annotation", "expected"),
+    ((typing.List, list), (typing.Dict, dict), (typing.Set, set), (typing.Tuple, tuple)),  # noqa: UP006
+)
+def test_typing_collection_without_arguments(annotation: Any, expected: type, randomize: bool) -> None:
+    model = make_dataclass("Model", [("value", annotation)])
+    factory: Any = DataclassFactory.create_factory(
+        model, __randomize_collection_length__=randomize, __min_collection_length__=1
+    )
+
+    value = factory.build().value
+
+    assert value
+    assert isinstance(value, expected)

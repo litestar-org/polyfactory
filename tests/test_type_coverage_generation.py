@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal, Optional, Union
 from uuid import UUID
 
 import pytest
-from typing_extensions import TypedDict
+from typing_extensions import TypeAliasType, TypedDict
 
 from pydantic import BaseModel
 
@@ -435,3 +435,15 @@ def test_ignored_types_are_not_generated(annotation: Any, expected: set[type]) -
 
     assert {type(result.value) for result in Factory.coverage()} == expected
     assert {type(result.value) for result in Factory.batch(100)} == expected
+
+
+def test_coverage_of_nested_aliases() -> None:
+    Id = TypeAliasType("Id", int)
+    UserId = TypeAliasType("UserId", Id)
+
+    model = make_dataclass("Model", [("value", UserId), ("maybe", Optional[UserId])])
+
+    results: list[Any] = list(DataclassFactory.create_factory(model).coverage())
+
+    assert {type(result.value) for result in results} == {int}
+    assert [type(result.maybe) for result in results] == [int, NoneType]
