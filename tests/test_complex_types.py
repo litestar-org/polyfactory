@@ -1,6 +1,7 @@
 import typing
 from collections import defaultdict, deque
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, make_dataclass
 from enum import Enum
 from typing import (
@@ -224,3 +225,14 @@ def test_typing_collection_without_arguments(annotation: Any, expected: type, ra
 
     assert value
     assert isinstance(value, expected)
+
+
+@pytest.mark.parametrize(
+    ("item", "expected"),
+    ((Sequence, list), (Iterable, list), (Mapping, dict), (AbstractSet, set)),
+)
+def test_abstract_collection_without_arguments_as_item(item: Any, expected: type) -> None:
+    model = make_dataclass("Model", [("value", list[item])])
+    factory: Any = DataclassFactory.create_factory(model)
+
+    assert [type(value) for value in factory.build().value] == [expected]

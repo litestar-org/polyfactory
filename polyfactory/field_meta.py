@@ -139,7 +139,7 @@ class FieldMeta:
         return unwrap_to_type(self.annotation)
 
     @property
-    def optional(self) -> bool:
+    def is_optional(self) -> bool:
         """Whether the value can be ``None``."""
         return is_optional(self.type)
 

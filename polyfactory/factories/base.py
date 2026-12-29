@@ -803,7 +803,7 @@ class BaseFactory(ABC, Generic[T]):
 
             return cls.get_field_value(cls.__random__.choice(children), field_build_parameters, build_context)
 
-        # A field meta that wasn't created with `from_type` can be optional without having children.
+        # Only for a `FieldMeta` created without `from_type`, which has no children to choose from. Not needed in v4.
         unwrapped_annotation = unwrap_annotation(field_type)
 
         if is_literal(annotation=unwrapped_annotation) and (literal_args := get_args(unwrapped_annotation)):
@@ -826,7 +826,7 @@ class BaseFactory(ABC, Generic[T]):
 
         if BaseFactory.is_factory_type(annotation=unwrapped_annotation):
             if not field_build_parameters and unwrapped_annotation in build_context["seen_models"]:
-                return None if field_meta.optional else Null
+                return None if field_meta.is_optional else Null
 
             return cls._get_or_create_factory(model=unwrapped_annotation, build_context=build_context).build(
                 _build_context=build_context,
@@ -1051,7 +1051,7 @@ class BaseFactory(ABC, Generic[T]):
         :returns: A boolean determining whether 'None' should be set for the given field_meta.
 
         """
-        return cls.__allow_none_optionals__ and field_meta.optional and create_random_boolean(random=cls.__random__)
+        return cls.__allow_none_optionals__ and field_meta.is_optional and create_random_boolean(random=cls.__random__)
 
     @classmethod
     def should_use_default_value(cls, field_meta: FieldMeta) -> bool:

@@ -187,7 +187,7 @@ def test_field_meta_type(annotation: Any, expected: Any) -> None:
     field_meta = FieldMeta.from_type(annotation)
 
     assert field_meta.type == expected
-    assert field_meta.optional is (expected == Optional[int])
+    assert field_meta.is_optional is (expected == Optional[int])
 
 
 def test_replace_constraints_of_optional() -> None:
