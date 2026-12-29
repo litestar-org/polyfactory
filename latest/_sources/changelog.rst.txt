@@ -4,11 +4,57 @@ Changelog
 
 All commits to this project will be documented in this file.
 
+`Release [v3.5.1] - 2026-12-29 <https://github.com/litestar-org/polyfactory/releases/tag/v3.5.1>`_
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+* `See All commits in v3.5.1 <https://github.com/litestar-org/polyfactory/commits/v3.5.1>`_
+
+`b5e123a <https://github.com/litestar-org/polyfactory/commit/b5e123aa3a85354096f5d1664fb5471bb6507e6e>`_ ... `b780413 <https://github.com/litestar-org/polyfactory/commit/b780413fadd6586218c910373c39ab2ac2926da7>`_ | `See diff for 3.5.1 <https://github.com/litestar-org/polyfactory/compare/b5e123aa3a85354096f5d1664fb5471bb6507e6e...b780413fadd6586218c910373c39ab2ac2926da7>`_
+
+Bug Fixes
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* (`31f6c71 <https://github.com/litestar-org/polyfactory/commit/31f6c714404a9b97ee19db9f99c356830d5781c2>`_)  - Keep constraints of an annotated type wrapped in a NewType (#926)  by `@adhtruong <https://github.com/adhtruong>`_ in `#926 <https://github.com/litestar-org/polyfactory/pull/926>`_
+* (`69ac0e4 <https://github.com/litestar-org/polyfactory/commit/69ac0e4af7ffdeedbe58eb71b1fb39805e37a1b0>`_)  - Give a union's children the union's constraints (#927)  by `@adhtruong <https://github.com/adhtruong>`_ in `#927 <https://github.com/litestar-org/polyfactory/pull/927>`_
+* (`0e3eaa8 <https://github.com/litestar-org/polyfactory/commit/0e3eaa8aea11302068d8baadc0fe92b431f8d793>`_)  - Cover each union member from its own field meta (#928)  by `@adhtruong <https://github.com/adhtruong>`_ in `#928 <https://github.com/litestar-org/polyfactory/pull/928>`_
+* (`a1fdd33 <https://github.com/litestar-org/polyfactory/commit/a1fdd335d9b776e91b9b327fc2e456ef26f43b8c>`_)  - Choose a union member before applying constraints in build (#935)  by `@adhtruong <https://github.com/adhtruong>`_ in `#935 <https://github.com/litestar-org/polyfactory/pull/935>`_
+* (`c20976b <https://github.com/litestar-org/polyfactory/commit/c20976be136d2543e405eb36e5b1be2b6d0bfe8b>`_)  - Keep constrained strings non-empty when no min_length is set (#930)  by `@Electlive2 <https://github.com/Electlive2>`_ in `#930 <https://github.com/litestar-org/polyfactory/pull/930>`_
+* (`b780413 <https://github.com/litestar-org/polyfactory/commit/b780413fadd6586218c910373c39ab2ac2926da7>`_)  - Keep generating JSON for Json fields after the first build (#966)  by `@adhtruong <https://github.com/adhtruong>`_ in `#966 <https://github.com/litestar-org/polyfactory/pull/966>`_
+
+Documentation
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* (`1ba6845 <https://github.com/litestar-org/polyfactory/commit/1ba684512dfeffb366c43c5798469e890c6fe6de>`_)  - Add sricharanreddycheruku as a contributor for code (#911)  by `@allcontributors[bot] <https://github.com/allcontributors[bot]>`_ in `#911 <https://github.com/litestar-org/polyfactory/pull/911>`_
+
+Miscellaneous Tasks
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* (`84d3f7a <https://github.com/litestar-org/polyfactory/commit/84d3f7a27ad076cba2e3111901d5b4d9c642fb0f>`_)  - Bump certifi from 2025.11.12 to 2026.10.19 (#913)  by `@dependabot[bot] <https://github.com/dependabot[bot]>`_ in `#913 <https://github.com/litestar-org/polyfactory/pull/913>`_
+* (`242a730 <https://github.com/litestar-org/polyfactory/commit/242a73083026def9985277a1b830753d4d90d5d5>`_)  - Bump j178/prek-action from 3.0.1 to 3.0.2 (#922)  by `@dependabot[bot] <https://github.com/dependabot[bot]>`_ in `#922 <https://github.com/litestar-org/polyfactory/pull/922>`_
+* (`fa30d19 <https://github.com/litestar-org/polyfactory/commit/fa30d193bbafd9e11bbaf96a8fb5af0c4ed19684>`_)  - Update default installs (#924)  by `@adhtruong <https://github.com/adhtruong>`_ in `#924 <https://github.com/litestar-org/polyfactory/pull/924>`_
+* (`178bd62 <https://github.com/litestar-org/polyfactory/commit/178bd626db627620e445f8250b2a117e3a5257ae>`_)  - Bump j178/prek-action from 3.0.2 to 3.1.0 (#925)  by `@dependabot[bot] <https://github.com/dependabot[bot]>`_ in `#925 <https://github.com/litestar-org/polyfactory/pull/925>`_
+* (`3bb1453 <https://github.com/litestar-org/polyfactory/commit/3bb14539383f6cb0f229c14590e733ade2365719>`_)  - Bump j178/prek-action from 3.1.0 to 3.1.2 (#949)  by `@dependabot[bot] <https://github.com/dependabot[bot]>`_ in `#949 <https://github.com/litestar-org/polyfactory/pull/949>`_
+* (`ad8e52e <https://github.com/litestar-org/polyfactory/commit/ad8e52e9aadde5f15d9b6f6b6e2f783d9b1b66fa>`_)  - Bump j178/prek-action from 3.1.2 to 3.1.3 (#962)  by `@dependabot[bot] <https://github.com/dependabot[bot]>`_ in `#962 <https://github.com/litestar-org/polyfactory/pull/962>`_
+* (`e8d5c08 <https://github.com/litestar-org/polyfactory/commit/e8d5c0813c3c3eec458645994c980ee14cfe7674>`_)  - Bump anyio from 4.11.0 to 4.14.2 (#886)  by `@dependabot[bot] <https://github.com/dependabot[bot]>`_ in `#886 <https://github.com/litestar-org/polyfactory/pull/886>`_
+* (`aa12dd4 <https://github.com/litestar-org/polyfactory/commit/aa12dd4e5c3fd225054b96325b3c3fa557df2004>`_)  - Bump dawidd6/action-download-artifact from 27 to 28 (#944)  by `@dependabot[bot] <https://github.com/dependabot[bot]>`_ in `#944 <https://github.com/litestar-org/polyfactory/pull/944>`_
+* (`010c2e8 <https://github.com/litestar-org/polyfactory/commit/010c2e8ea4ac458cf72720a4a3e6eb22f10f5f21>`_)  - Upgrade codspeed (#964)  by `@adhtruong <https://github.com/adhtruong>`_ in `#964 <https://github.com/litestar-org/polyfactory/pull/964>`_
+
+Performance
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* (`4106c8e <https://github.com/litestar-org/polyfactory/commit/4106c8e2ab7c3dde4cd7cf05ef7bc8771adcf0c1>`_)  - Cache provider map (#937)  by `@adhtruong <https://github.com/adhtruong>`_ in `#937 <https://github.com/litestar-org/polyfactory/pull/937>`_
+
+Ci
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* (`ed2c1e7 <https://github.com/litestar-org/polyfactory/commit/ed2c1e7be39cb17cb710529089757dc95c6f45d8>`_)  - Track benchmarks with CodSpeed (#936)  by `@adhtruong <https://github.com/adhtruong>`_ in `#936 <https://github.com/litestar-org/polyfactory/pull/936>`_
+* (`d74f7c5 <https://github.com/litestar-org/polyfactory/commit/d74f7c5ccd73937931901bc6463e18a7c78f26df>`_)  - Run tests on Ubuntu 24.04 so Python 3.9 installs (#959)  by `@hasansezertasan <https://github.com/hasansezertasan>`_ in `#959 <https://github.com/litestar-org/polyfactory/pull/959>`_
+* (`e2cbdaf <https://github.com/litestar-org/polyfactory/commit/e2cbdaf01a6aba30bf0aaa3d1eec0493a304e287>`_)  - Update workflows (#960)  by `@adhtruong <https://github.com/adhtruong>`_ in `#960 <https://github.com/litestar-org/polyfactory/pull/960>`_
+
 `Release [v3.5.0] - 2026-10-21 <https://github.com/litestar-org/polyfactory/releases/tag/v3.5.0>`_
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 * `See All commits in v3.5.0 <https://github.com/litestar-org/polyfactory/commits/v3.5.0>`_
 
-`3dffaa4 <https://github.com/litestar-org/polyfactory/commit/3dffaa4757f85bc5bba96203bdc40886ac79e3d3>`_ ... `b613633 <https://github.com/litestar-org/polyfactory/commit/b613633b30249b01b193445ad0a6023ec7d6249e>`_ | `See diff for 3.5.0 <https://github.com/litestar-org/polyfactory/compare/3dffaa4757f85bc5bba96203bdc40886ac79e3d3...b613633b30249b01b193445ad0a6023ec7d6249e>`_
+`3dffaa4 <https://github.com/litestar-org/polyfactory/commit/3dffaa4757f85bc5bba96203bdc40886ac79e3d3>`_ ... `b5e123a <https://github.com/litestar-org/polyfactory/commit/b5e123aa3a85354096f5d1664fb5471bb6507e6e>`_ | `See diff for 3.5.0 <https://github.com/litestar-org/polyfactory/compare/3dffaa4757f85bc5bba96203bdc40886ac79e3d3...b5e123aa3a85354096f5d1664fb5471bb6507e6e>`_
 
 Bug Fixes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -25,6 +71,11 @@ Features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 * (`152ee6c <https://github.com/litestar-org/polyfactory/commit/152ee6c1f84a73a2aa7225c5c54d441baf7c597e>`_)  - Support Python 3.15 (#909)  by `@adhtruong <https://github.com/adhtruong>`_ in `#909 <https://github.com/litestar-org/polyfactory/pull/909>`_
+
+Miscellaneous Tasks
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* (`b5e123a <https://github.com/litestar-org/polyfactory/commit/b5e123aa3a85354096f5d1664fb5471bb6507e6e>`_)  - Prepare v3.5.0 release (#921)  by `@adhtruong <https://github.com/adhtruong>`_ in `#921 <https://github.com/litestar-org/polyfactory/pull/921>`_
 
 Ci
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
