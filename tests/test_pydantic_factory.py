@@ -65,6 +65,7 @@ from pydantic import (
     conlist,
     conset,
     constr,
+    create_model,
     validator,
 )
 
@@ -128,29 +129,37 @@ def test_list_unions() -> None:
     assert isinstance(CFactory.build().c[0], (A, B))
 
 
-@pytest.mark.skipif(IS_PYDANTIC_V1, reason="only for Pydantic v2")
-def test_json_type() -> None:
-    class A(BaseModel):
-        a: Json[int]
-
-    class AFactory(ModelFactory[A]):
-        __model__ = A
-
-    assert isinstance(AFactory.build(), A)
+class JsonInner(BaseModel):
+    value: int
 
 
 @pytest.mark.skipif(IS_PYDANTIC_V1, reason="only for Pydantic v2")
-def test_nested_json_type() -> None:
-    class A(BaseModel):
-        a: int
+@pytest.mark.parametrize(
+    "annotation",
+    (
+        Json,
+        Json[int],
+        Json[Annotated[int, Ge(1_000_000)]],
+        Json[Union[int, str]],  # type: ignore[misc]
+        Json[JsonInner],
+    ),
+)
+def test_json_type(annotation: Any) -> None:
+    factory = ModelFactory.create_factory(create_model("model", field=(annotation, ...)))
 
-    class B(BaseModel):
-        b: Json[A]
+    # Validates that each value is JSON of the right type. Repeated as field metas are cached between builds.
+    factory.batch(20)
+    list(factory.coverage())
 
-    class BFactory(ModelFactory[B]):
-        __model__ = B
 
-    assert isinstance(BFactory.build(), B)
+@pytest.mark.skipif(IS_PYDANTIC_V1, reason="only for Pydantic v2")
+def test_recursive_json_type_with_default() -> None:
+    class Node(BaseModel):
+        child: Json["Node"] = Field(default=None)  # type: ignore[assignment]
+
+    Node.model_rebuild(_types_namespace={"Node": Node})
+
+    ModelFactory.create_factory(Node).build()
 
 
 def test_sequence_with_annotated_item_types() -> None:
