@@ -7,6 +7,7 @@ from typing import Annotated, Any, Union
 import pytest
 from annotated_types import Gt, MinLen
 
+from polyfactory.factories.pydantic_factory import PydanticFieldMeta
 from polyfactory.field_meta import FieldMeta
 
 
@@ -70,12 +71,13 @@ def test_giving_children_is_deprecated() -> None:
     assigned = FieldMeta.from_type(list[int])
 
     with pytest.warns(DeprecationWarning, match="children") as record:
+        pydantic = PydanticFieldMeta(name="a", annotation=list, children=children)
         created = FieldMeta(name="a", annotation=list, children=children)
         parsed = FieldMeta.from_type(list[int], children=children)
         assigned.children = children
 
-    assert [warning.filename for warning in record] == [__file__] * 3
-    assert created.children is parsed.children is assigned.children is children
+    assert [warning.filename for warning in record] == [__file__] * 4
+    assert pydantic.children is created.children is parsed.children is assigned.children is children
 
 
 def test_creating_and_copying_does_not_warn() -> None:
@@ -87,3 +89,28 @@ def test_creating_and_copying_does_not_warn() -> None:
 
     assert copied.children is field_meta.children
     assert deep_copied.annotation == field_meta.annotation
+
+
+@pytest.mark.parametrize("changes", [{"name": "b"}, {"default": None}, {"constraints": {"min_length": 2}}])
+def test_replace_keeps_children(changes: Any) -> None:
+    # Not every child can be created from the annotation, e.g. those of Pydantic v1 constrained types.
+    field_meta = FieldMeta.from_type(list[int], name="a")
+    field_meta._children = [FieldMeta.from_type(int, constraints={"gt": 5})]
+
+    assert field_meta.replace(**changes).children is field_meta.children
+
+
+def test_subclass_with_own_children_and_class_default() -> None:
+    class CustomFieldMeta(FieldMeta):
+        examples = None
+
+        def __init__(self, **kwargs: Any) -> None:
+            super().__init__(**kwargs)
+            self.children = [FieldMeta.from_type(str)]
+
+    with pytest.warns(DeprecationWarning) as record:
+        field_meta = CustomFieldMeta.from_type(list[int])
+
+    assert ["children" in str(warning.message) for warning in record] == [True]
+    assert field_meta.children
+    assert field_meta.children[0].annotation is str

@@ -19,13 +19,16 @@ Deprecated in v3.6
       # After
       field_meta = field_meta.replace(constraints={"min_length": 3})
 
-- Passing or setting ``children``. Children are created from the annotation, so put
-  their constraints there, e.g. ``list[Annotated[int, Gt(1)]]``.
+- Passing or setting ``children``. ``FieldMeta.from_type`` and ``FieldMeta.replace`` create them from the annotation, so
+  put their constraints there, e.g. ``FieldMeta.from_type(list[Annotated[int, Gt(1)]])``.
 
 Reading ``children`` is still supported. It will be a tuple in v4, so don't rely on it being a list.
 
 Pass the arguments of ``FieldMeta.from_type`` after ``annotation`` by name, as removing ``children`` in v4 changes their
 positions.
+
+``FieldMeta.from_type(..., constraints={})`` now means no constraints. Before v3.6 it read them from the annotation, as
+``constraints=None`` still does.
 
 Migrating from v2 to v3
 -----------------------
