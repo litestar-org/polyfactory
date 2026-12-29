@@ -28,6 +28,10 @@ jobs:
       - name: Build package
         run: uv build
 
+      - name: Check version matches tag
+        if: github.event_name == 'release'
+        run: test -f "dist/polyfactory-${GITHUB_REF_NAME#v}.tar.gz"
+
       - name: Publish package distributions to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
 
