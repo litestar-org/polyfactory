@@ -177,7 +177,7 @@ class AliasNode(TypeNode):
 
     @functools.cached_property
     def allows_none(self) -> bool:
-        return _admits_none(self.alias)
+        return _admits_none(self.alias, self.args)
 
     @property
     def target(self) -> TypeNode:
@@ -395,10 +395,15 @@ def _flatten_metadata(metadata: tuple[Any, ...]) -> list[Any]:
 
 
 def _expand_alias(alias: Any, args: tuple[Any, ...]) -> TypeNode:
+    return parse(_alias_value(alias, args))
+
+
+def _alias_value(alias: Any, args: tuple[Any, ...]) -> Any:
+    """Return what a type alias is defined as, with its type parameters replaced by ``args``."""
     value = alias.__value__
     if (params := getattr(alias, "__type_params__", ())) and args:
         value = _substitute(value, dict(zip(params, args)))
-    return parse(value)
+    return value
 
 
 def _substitute(tp: Any, substitutions: dict[Any, Any]) -> Any:
@@ -416,29 +421,31 @@ def _substitute(tp: Any, substitutions: dict[Any, Any]) -> Any:
     return origin[new_args[0]] if len(new_args) == 1 else origin[new_args]
 
 
-def _admits_none(alias: Any) -> bool:
-    """Whether a type alias's definition admits ``None`` (``type MaybeInt = int | None``).
+_MAX_ALIAS_DEPTH = 64
+
+
+def _admits_none(alias: Any, args: tuple[Any, ...]) -> bool:
+    """Whether a type alias, given its arguments, admits ``None`` (``type MaybeInt = int | None``).
 
     Looks only at the top of the definition - through ``Annotated``, qualifiers and other aliases - without parsing
-    union members, so it stays finite for recursive aliases.
+    union members, so it stays finite for recursive aliases. An alias that only ever expands to an alias
+    (``type Loop = Loop``) is given up on after ``_MAX_ALIAS_DEPTH`` steps. Its definition being seen before is no sign
+    of that, as ``Same[Same[int | None]]`` expands ``Same`` twice.
     """
-    seen: set[Any] = set()
-    value = alias
-    while True:
+    value = _alias_value(alias, args)
+    for _ in range(_MAX_ALIAS_DEPTH):
         origin = get_origin(value)
-        if is_type_alias(origin) or is_type_alias(value):
-            definition = origin if is_type_alias(origin) else value
-            if definition in seen:
-                return False
-            seen.add(definition)
-            value = definition.__value__
-            continue
-        if origin is Annotated or origin in _QUALIFIERS:
+        if is_type_alias(origin):
+            value = _alias_value(origin, get_args(value))
+        elif is_type_alias(value):
+            value = _alias_value(value, ())
+        elif origin is Annotated or origin in _QUALIFIERS:
             value = get_args(value)[0]
-            continue
-        if value is None or value is NoneType:
+        elif value is None or value is NoneType:
             return True
-        return origin in UNION_TYPES and any(arg is None or arg is NoneType for arg in get_args(value))
+        else:
+            return origin in UNION_TYPES and any(arg is None or arg is NoneType for arg in get_args(value))
+    return False
 
 
 def _concrete(cls: Any) -> Any:

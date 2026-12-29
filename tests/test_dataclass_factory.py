@@ -359,6 +359,7 @@ def test_optional_type(allow_none: bool) -> None:
 
 
 MaybeInt = TypeAliasType("MaybeInt", Optional[int])
+Same = TypeAliasType("Same", _T, type_params=(_T,))
 
 
 def test_optional_type_alias_can_be_none() -> None:
@@ -370,6 +371,17 @@ def test_optional_type_alias_can_be_none() -> None:
         __allow_none_optionals__ = True
 
     assert None in [result.a for result in AFactory.batch(100)]
+
+
+def test_optional_argument_of_generic_type_alias_can_be_none() -> None:
+    @vanilla_dataclass
+    class A:
+        a: Same[Optional[int]]
+
+    class AFactory(DataclassFactory[A]):
+        __allow_none_optionals__ = True
+
+    assert {type(result.a) for result in AFactory.batch(100)} == {int, type(None)}
 
 
 def test_optional_inside_annotated_can_be_none() -> None:

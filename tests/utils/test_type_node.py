@@ -1,6 +1,8 @@
+import sys
 import typing
 from collections import abc, deque
 from collections.abc import Sequence
+from types import ModuleType
 from typing import (
     Annotated,
     Any,
@@ -49,6 +51,9 @@ MaybeList = TypeAliasType("MaybeList", Optional[list[T]], type_params=(T,))
 MaybeInt = TypeAliasType("MaybeInt", Optional[int])
 AnnotatedMaybeInt = TypeAliasType("AnnotatedMaybeInt", Annotated[Optional[int], Ge(1)])
 AliasOfMaybeInt = TypeAliasType("AliasOfMaybeInt", MaybeInt)
+Same = TypeAliasType("Same", T, type_params=(T,))
+OrStr = TypeAliasType("OrStr", Union[T, str], type_params=(T,))
+SameAsSame = TypeAliasType("SameAsSame", Same[T], type_params=(T,))
 
 
 def test_leaf_kinds() -> None:
@@ -281,6 +286,32 @@ def test_alias_nullability_comes_from_its_definition() -> None:
     assert not parse(Name).allows_none
     assert parse(MaybeList[int]).allows_none
     assert not parse(MaybeList[int]).target.strip_optional().item.allows_none  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    ("annotation", "allows_none"),
+    (
+        (Same[Optional[int]], True),
+        (Same[MaybeInt], True),
+        (Same[Same[Optional[int]]], True),
+        (SameAsSame[Optional[int]], True),
+        (OrStr[Optional[int]], True),
+        (MaybeList[int], True),
+        (Same[int], False),
+        (Same[list[Optional[int]]], False),
+        (OrStr[int], False),
+    ),
+)
+def test_generic_alias_nullability_depends_on_its_arguments(annotation: Any, allows_none: bool) -> None:
+    assert parse(annotation).allows_none is allows_none
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 requires Python 3.12+")
+def test_nullability_of_alias_expanding_to_itself_is_finite(create_module: Callable[[str], ModuleType]) -> None:
+    module = create_module("type Loop = Loop\ntype Growing[T] = Growing[list[T]]")
+
+    assert not parse(module.Loop).allows_none
+    assert not parse(module.Growing[int]).allows_none
 
 
 def test_recursive_alias() -> None:
