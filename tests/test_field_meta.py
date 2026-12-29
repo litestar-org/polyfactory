@@ -54,17 +54,6 @@ def test_replace_unknown_attribute() -> None:
         FieldMeta.from_type(int).replace(unknown=1)  # type: ignore[call-arg]
 
 
-@pytest.mark.parametrize("attribute", ["annotation", "constraints", "default", "examples", "name", "required"])
-def test_setting_attribute_is_deprecated(attribute: str) -> None:
-    field_meta = FieldMeta.from_type(int, name="a")
-
-    with pytest.warns(DeprecationWarning, match=f"FieldMeta.{attribute}") as record:
-        setattr(field_meta, attribute, None)
-
-    assert record[0].filename == __file__
-    assert getattr(field_meta, attribute) is None
-
-
 def test_giving_children_is_deprecated() -> None:
     children = [FieldMeta.from_type(int)]
 
@@ -100,10 +89,8 @@ def test_replace_keeps_children(changes: Any) -> None:
     assert field_meta.replace(**changes).children is field_meta.children
 
 
-def test_subclass_with_own_children_and_class_default() -> None:
+def test_subclass_with_own_children() -> None:
     class CustomFieldMeta(FieldMeta):
-        examples = None
-
         def __init__(self, **kwargs: Any) -> None:
             super().__init__(**kwargs)
             self.children = [FieldMeta.from_type(str)]

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import functools
-import warnings
 from collections.abc import Hashable, Mapping
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
@@ -79,7 +78,6 @@ class FieldMetaChanges(TypedDict, total=False):
     required: bool
 
 
-_REPLACEABLE = tuple(FieldMetaChanges.__annotations__)
 _CHILDREN_INFO = (
     "Use 'FieldMeta.from_type' with their constraints in the annotation instead, e.g. 'list[Annotated[int, Gt(1)]]'"
 )
@@ -88,14 +86,14 @@ _CHILDREN_INFO = (
 class FieldMeta:
     """Factory field metadata container. This class is used to store the data about a field of a factory's model."""
 
+    __slots__ = ("__dict__", "_children", "annotation", "constraints", "default", "examples", "name", "random")
+
     annotation: Any
     random: Random
     default: Any
     name: str
     constraints: Constraints | None
     examples: list[Any] | None
-    required: bool
-    _children: list[FieldMeta] | None
 
     def __init__(
         self,
@@ -114,26 +112,13 @@ class FieldMeta:
                 "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
             )
 
-        # Set together as this is faster, and some factories create field metas on every build.
-        self.__dict__.update(
-            annotation=annotation,
-            _children=children,
-            default=default,
-            name=name,
-            constraints=constraints,
-            examples=examples,
-            required=required,
-        )
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        if name in _REPLACEABLE and name in self.__dict__:
-            warnings.warn(
-                f"Setting 'FieldMeta.{name}' is deprecated since polyfactory 3.6 and will be an error in v4. "
-                "Create a changed copy with 'FieldMeta.replace' instead",
-                DeprecationWarning,
-                stacklevel=2,
-            )
-        super().__setattr__(name, value)
+        self.annotation = annotation
+        self._children = children
+        self.default = default
+        self.name = name
+        self.constraints = constraints
+        self.examples = examples
+        self.required = required
 
     @property
     def children(self) -> list[FieldMeta] | None:
@@ -144,8 +129,7 @@ class FieldMeta:
     @deprecated(
         "Setting 'FieldMeta.children' is deprecated since polyfactory 3.6 and will be an error in v4. "
         "Use 'FieldMeta.replace' with their constraints in the annotation instead, "
-        "e.g. 'list[Annotated[int, Gt(1)]]'",
-        stacklevel=2,  # skip `__setattr__`
+        "e.g. 'list[Annotated[int, Gt(1)]]'"
     )
     def children(self, children: list[FieldMeta] | None) -> None:
         self._children = children
@@ -252,7 +236,7 @@ class FieldMeta:
 
         :returns: A new field meta instance.
         """
-        values = {name: getattr(self, name) for name in _REPLACEABLE}
+        values = {name: getattr(self, name) for name in FieldMetaChanges.__annotations__}
         field = self.from_type(**{**values, **changes})
         # Only the annotation, and constraints on a union, affect the children.
         constrains_union = "constraints" in changes and is_union(unwrap_annotation(self.annotation))

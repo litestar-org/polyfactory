@@ -7,22 +7,22 @@ Migration Guide
 Deprecated in v3.6
 ------------------
 
-``FieldMeta`` will be immutable in v4. These now emit a ``DeprecationWarning`` and will be an error in v4:
-
-- Setting an attribute of an existing ``FieldMeta``. Create a changed copy with ``FieldMeta.replace`` instead:
-
-  .. code-block:: python
-
-      # Before
-      field_meta.constraints = {"min_length": 3}
-
-      # After
-      field_meta = field_meta.replace(constraints={"min_length": 3})
-
-- Passing or setting ``children``. ``FieldMeta.from_type`` and ``FieldMeta.replace`` create them from the annotation, so
-  put their constraints there, e.g. ``FieldMeta.from_type(list[Annotated[int, Gt(1)]])``.
+Passing or setting the ``children`` of a ``FieldMeta`` emits a ``DeprecationWarning`` and will be an error in v4.
+``FieldMeta.from_type`` and ``FieldMeta.replace`` create them from the annotation, so put their constraints there, e.g.
+``FieldMeta.from_type(list[Annotated[int, Gt(1)]])``.
 
 Reading ``children`` is still supported. It will be a tuple in v4, so don't rely on it being a list.
+
+``FieldMeta`` will be immutable in v4. Setting its other attributes doesn't emit a warning yet, but will be an error too.
+Create a changed copy with ``FieldMeta.replace`` instead:
+
+.. code-block:: python
+
+    # Before
+    field_meta.constraints = {"min_length": 3}
+
+    # After
+    field_meta = field_meta.replace(constraints={"min_length": 3})
 
 Pass the arguments of ``FieldMeta.from_type`` after ``annotation`` by name, as removing ``children`` in v4 changes their
 positions.
