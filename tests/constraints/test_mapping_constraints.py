@@ -26,8 +26,7 @@ def test_handle_constrained_mapping_with_min_items_and_max_items(min_items: int,
             max_items=max_items,
             min_items=min_items,
         )
-        assert len(result) >= min_items
-        assert len(result) <= max_items or 1
+        assert min_items <= len(result) <= max_items
         for key, value in result.items():
             assert isinstance(key, str)
             assert isinstance(value, int)
