@@ -15,13 +15,14 @@ from polyfactory.utils.helpers import (
     unwrap_new_type,
     unwrap_to_type,
 )
-from polyfactory.utils.normalize_type import normalize_type
-from polyfactory.utils.predicates import is_annotated, is_optional, is_union
+from polyfactory.utils.normalize_type import is_recursive, normalize_type
+from polyfactory.utils.predicates import can_be_empty, is_annotated, is_new_type, is_optional, is_type_alias, is_union
 from polyfactory.utils.types import NoneType
 
 if TYPE_CHECKING:
     import datetime
     from collections.abc import Sequence
+    from collections.abc import Set as AbstractSet
     from decimal import Decimal
     from random import Random
     from re import Pattern
@@ -93,6 +94,8 @@ class FieldMeta:
     name: str
     constraints: Constraints | None
     examples: list[Any] | None
+    is_recursive: bool = False
+    """Whether the type contains a type alias that refers to itself."""
 
     def __init__(
         self,
@@ -112,7 +115,7 @@ class FieldMeta:
             )
 
         self.annotation = annotation
-        self._children = children
+        self._children: Any = children
         self.default = default
         self.name = name
         self.constraints = constraints
@@ -122,7 +125,9 @@ class FieldMeta:
     @property
     def children(self) -> list[FieldMeta] | None:
         """The field metas of the annotation's type arguments, if any."""
-        return self._children
+        if self._children is Null:
+            self._children = self._create_children()
+        return self._children  # type: ignore[no-any-return]
 
     @children.setter
     @deprecated(
@@ -142,6 +147,33 @@ class FieldMeta:
     def is_optional(self) -> bool:
         """Whether the value can be ``None``."""
         return is_optional(self.type)
+
+    @property
+    def can_be_empty(self) -> bool:
+        """Whether the value can be an empty collection."""
+        return can_be_empty(self.type) and not (self.constraints or {}).get("min_length")
+
+    @property
+    def recursive_alias(self) -> Any | None:
+        """The recursive type alias inside any ``NewType`` and ``Annotated``, if the type is one."""
+        if not self.is_recursive:
+            return None
+        annotation = self.annotation
+        while is_annotated(annotation) or is_new_type(annotation):
+            annotation = get_args(annotation)[0] if is_annotated(annotation) else unwrap_new_type(annotation)
+        return annotation if is_type_alias(get_origin(annotation) or annotation) else None
+
+    def can_build(self, seen_types: AbstractSet[Any]) -> bool:
+        """Whether a value can be built without any of the types that are being built already."""
+        alias = self.recursive_alias
+        if (alias or self.type) in seen_types:
+            return False
+        if self.can_be_empty or self.is_optional or not self.children:
+            return True
+        if alias:
+            seen_types = {*seen_types, alias}
+        can_build = (child.can_build(seen_types) for child in self.children)
+        return any(can_build) if is_union(self.type) else all(can_build)
 
     def __repr__(self) -> str:
         """Return a string representation of the field meta."""
@@ -185,7 +217,9 @@ class FieldMeta:
                 "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
             )
 
-        annotation = normalize_type(annotation)
+        type_is_recursive = is_recursive(annotation)
+        if not type_is_recursive:
+            annotation = normalize_type(annotation)
         annotated = is_annotated(annotation)
         if metadata := get_annotation_metadata(annotation):
             if constraints is None:
@@ -209,21 +243,30 @@ class FieldMeta:
             required=required,
         )
 
-        children = children or field._children
-        if not children and (type_args := field.type_args):
-            children = [
-                cls.from_type(annotation=unwrap_new_type(arg), name=name) for arg in type_args if arg is not NoneType
-            ]
-            if constraints and is_union(field.type):
-                # Constraints on a union apply to each of its members, under the member's own.
-                children = [
-                    cls.from_type(
-                        annotation=child.annotation, name=name, constraints={**constraints, **(child.constraints or {})}
-                    )
-                    for child in children
-                ]
-        field._children = children
+        field._children = children or field._children
+        field.is_recursive = type_is_recursive
+        if not field._children and field.type_args:
+            # The children of a recursive type never end, so they are only created when they are needed.
+            field._children = Null if field.is_recursive else field._create_children()
         return field
+
+    def _create_children(self) -> list[Self]:
+        children = [
+            self.from_type(annotation=unwrap_new_type(arg), name=self.name)
+            for arg in self.type_args
+            if arg is not NoneType
+        ]
+        if self.constraints and is_union(self.type):
+            # Constraints on a union apply to each of its members, under the member's own.
+            children = [
+                self.from_type(
+                    annotation=child.annotation,
+                    name=self.name,
+                    constraints=cast("Constraints", {**self.constraints, **(child.constraints or {})}),
+                )
+                for child in children
+            ]
+        return children
 
     def replace(self, **changes: Unpack[FieldMetaChanges]) -> Self:
         """Create a copy of this field meta with some attributes changed.

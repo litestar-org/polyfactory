@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from typing_extensions import get_args, get_origin
 
 from polyfactory.constants import TYPE_MAPPING
-from polyfactory.utils.normalize_type import normalize_type
+from polyfactory.utils.normalize_type import expand_type_alias
 from polyfactory.utils.predicates import (
     is_annotated,
     is_new_type,
@@ -79,7 +79,7 @@ def unwrap_to_type(annotation: Any) -> Any:
         if origin is Annotated:
             annotation = get_args(annotation)[0]
         elif is_type_alias(origin) or is_type_alias(annotation):
-            annotation = normalize_type(annotation)
+            annotation = expand_type_alias(annotation)
         elif is_new_type(annotation):
             annotation = unwrap_new_type(annotation)
         else:
@@ -174,8 +174,11 @@ def get_annotation_metadata(annotation: Any) -> Sequence[Any]:
         inner, *metadata = get_args(annotation)
         return [*get_annotation_metadata(inner), *metadata]
 
-    if is_new_type(annotation) or is_type_alias(annotation) or is_type_alias(get_origin(annotation)):
-        return get_annotation_metadata(normalize_type(unwrap_new_type(annotation)))
+    if is_new_type(annotation):
+        return get_annotation_metadata(unwrap_new_type(annotation))
+
+    if is_type_alias(get_origin(annotation) or annotation):
+        return get_annotation_metadata(expand_type_alias(annotation))
 
     return []
 

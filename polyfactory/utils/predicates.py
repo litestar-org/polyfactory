@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Collection
 from inspect import isclass
 from typing import Annotated, Any, ForwardRef, Literal, NewType, Optional, TypeVar, get_args
 
@@ -155,6 +156,17 @@ def is_generic_alias(annotation: Any) -> bool:
     :returns: A boolean
     """
     return hasattr(annotation, "__origin__") and hasattr(annotation, "__args__")
+
+
+def can_be_empty(annotation: Any) -> bool:
+    """Determine if the given type annotation is a collection of any length.
+
+    :param annotation: A type annotation.
+
+    :returns: A boolean
+    """
+    origin = get_origin(annotation)
+    return is_safe_subclass(origin, Collection) and (origin is not tuple or get_args(annotation)[-1:] == (Ellipsis,))
 
 
 def is_type_var(annotation: Any) -> TypeGuard[TypeVar]:

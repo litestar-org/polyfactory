@@ -6,6 +6,7 @@ from typing_extensions import get_args, get_origin
 
 from polyfactory.utils.predicates import (
     is_generic_alias,
+    is_new_type,
     is_type_alias,
     is_type_var,
     is_union,
@@ -13,6 +14,33 @@ from polyfactory.utils.predicates import (
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+
+def is_recursive(annotation: Any, outer: tuple[Any, ...] = ()) -> bool:
+    """Determine whether an annotation is, or contains, a type alias that refers to itself."""
+    # A shortcut for classes, as this runs for every field.
+    if type(annotation) is type:
+        return False
+    if is_new_type(annotation):
+        return is_recursive(annotation.__supertype__, outer)
+
+    alias = getattr(annotation, "__origin__", annotation)
+    if is_type_alias(alias) and (alias in outer or is_recursive(alias.__value__, (*outer, alias))):
+        return True
+    return any(is_recursive(arg, outer) for arg in getattr(annotation, "__args__", None) or ())
+
+
+def expand_type_alias(annotation: Any) -> Any:
+    """Replace a type alias by what it stands for. If it is recursive, the aliases inside it are kept as written."""
+    if not is_recursive(annotation):
+        return normalize_type(annotation)
+
+    alias = get_origin(annotation) or annotation
+    value, args = alias.__value__, dict(zip(alias.__type_params__, get_args(annotation)))
+    if is_type_var(value):
+        return args.get(value, value)
+    params = getattr(value, "__parameters__", ())
+    return value[tuple(args.get(param, param) for param in params)] if params else value
 
 
 def normalize_type(type_annotation: Any) -> Any:

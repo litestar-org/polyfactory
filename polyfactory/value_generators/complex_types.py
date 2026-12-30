@@ -59,10 +59,6 @@ def _generate_item_for_each_type(
         )
 
     children = _get_item_field_metas(field_meta)
-    seen_models = factory._get_build_context(build_context)["seen_models"]
-    if any(child.annotation in seen_models for child in children):
-        children = []
-
     if issubclass(container_type, Mapping):
         return {get_value(key): get_value(value) for key, value in zip(children[::2], children[1::2])}
     return [get_value(child) for child in children]
@@ -113,6 +109,9 @@ def handle_collection_type(
     :returns: A built result.
     """
     items: Any
+    if factory._should_be_empty(field_meta, build_context):
+        return _create_collection(container_type, {} if issubclass(container_type, Mapping) else [])
+
     has_length = min_items is not None or max_items is not None
     is_item_for_each_type = not has_length or _has_type_for_each_item(field_meta, container_type)
     if not is_item_for_each_type:
@@ -167,6 +166,9 @@ def handle_collection_type_coverage(
         return factory.get_field_value_coverage(child_meta, build_context=build_context)
 
     children = _get_item_field_metas(field_meta)
+    if factory._should_be_empty(field_meta, build_context):
+        children = []
+
     items: Any
     if issubclass(container_type, Mapping):
         items = {
