@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal, Optional, Union
 from uuid import UUID
 
 import pytest
-from typing_extensions import TypedDict
+from typing_extensions import TypeAliasType, TypedDict
 
 from pydantic import BaseModel
 
@@ -68,7 +68,7 @@ def test_coverage_tuple() -> None:
 def test_coverage_collection(collection_annotation: type) -> None:
     Collective = make_dataclass("Collective", [("collection", collection_annotation)])
 
-    class CollectiveFactory(DataclassFactory[Collective]):  # type: ignore
+    class CollectiveFactory(DataclassFactory[Collective]):  # type: ignore[valid-type]
         __model__ = Collective
 
     results = list(CollectiveFactory.coverage())
@@ -77,7 +77,7 @@ def test_coverage_collection(collection_annotation: type) -> None:
 
     result = results[0]
 
-    collection = result.collection  # type: ignore
+    collection = result.collection  # type: ignore[attr-defined]
 
     assert len(collection) == 2
 
@@ -218,8 +218,33 @@ def test_coverage_parameter_exception() -> None:
     class Factory(DataclassFactory[Model]):
         __model__ = Model
 
-    with pytest.raises(ParameterException):
+    with pytest.raises(ParameterException, match=r"with .*CustomInt'>: TypeError(.|\n)*extend the providers map"):
         list(Factory.coverage())
+
+
+def test_coverage_shows_error_raised_by_user_function() -> None:
+    error = ValueError("a bug")
+
+    def create_value() -> Any:
+        raise error
+
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", int)])
+        value = create_value
+
+    with pytest.raises(ParameterException, match=r"^Could not create a value with .*create_value.*a bug") as e:
+        list(Factory.coverage())
+
+    assert e.value.__cause__ is error
+
+
+def test_coverage_and_build_raise_same_constraint_error() -> None:
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", Annotated[int, Constraints(gt=5, lt=3)])])
+
+    for create in (Factory.build, lambda: list(Factory.coverage())):
+        with pytest.raises(ParameterException, match=r"^maximum value must be greater than minimum value"):
+            create()
 
 
 def test_coverage_optional_field() -> None:
@@ -415,18 +440,35 @@ def test_union_members_with_examples_cover_none_in_written_order() -> None:
     assert values == ["a", "b", None]
 
 
-def test_ignored_union_member_is_still_covered() -> None:
-    @dataclass
-    class Model:
-        either: Union[int, str]
-        maybe: Optional[str]  # noqa: UP045
+@pytest.mark.parametrize(
+    ("annotation", "expected"),
+    [
+        (Union[int, str], {int}),
+        (Union[int, str, None], {int, NoneType}),
+        (Optional[str], {NoneType}),
+        (Union[str, bytes], {NoneType}),
+        (str, {NoneType}),
+    ],
+)
+def test_ignored_types_are_not_generated(annotation: Any, expected: set[type]) -> None:
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", annotation)])
 
-    class Factory(DataclassFactory[Model]):
         @classmethod
         def is_ignored_type(cls, value: Any) -> bool:
-            return value is str or super().is_ignored_type(value)
+            return value in (str, bytes) or super().is_ignored_type(value)
 
-    results = list(Factory.coverage())
+    assert {type(result.value) for result in Factory.coverage()} == expected
+    assert {type(result.value) for result in Factory.batch(100)} == expected
 
-    assert {type(result.either) for result in results} == {int, str}
-    assert [type(result.maybe) for result in results] == [str, NoneType]
+
+def test_coverage_of_nested_aliases() -> None:
+    Id = TypeAliasType("Id", int)
+    UserId = TypeAliasType("UserId", Id)
+
+    model = make_dataclass("Model", [("value", UserId), ("maybe", Optional[UserId])])
+
+    results: list[Any] = list(DataclassFactory.create_factory(model).coverage())
+
+    assert {type(result.value) for result in results} == {int}
+    assert [type(result.maybe) for result in results] == [int, NoneType]

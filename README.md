@@ -170,6 +170,7 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
     </tr>
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/RS-ITACHI"><img src="https://avatars.githubusercontent.com/u/276741997?v=4?s=100" width="100px;" alt="Rhinkar Shah"/><br /><sub><b>Rhinkar Shah</b></sub></a><br /><a href="https://github.com/litestar-org/polyfactory/commits?author=RS-ITACHI" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/sricharanreddycheruku"><img src="https://avatars.githubusercontent.com/u/185475071?v=4?s=100" width="100px;" alt="Cheruku Sri Charan Reddy "/><br /><sub><b>Cheruku Sri Charan Reddy </b></sub></a><br /><a href="https://github.com/litestar-org/polyfactory/commits?author=sricharanreddycheruku" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>

@@ -73,13 +73,10 @@ class BeanieDocumentFactory(ModelFactory[T], Generic[T]):
         """
         if hasattr(field_meta.annotation, "__name__"):
             if "Indexed " in field_meta.annotation.__name__:
-                base_type = field_meta.annotation.__bases__[0]
-                field_meta.annotation = base_type
+                field_meta = field_meta.replace(annotation=field_meta.annotation.__bases__[0])
 
             if "Link" in field_meta.annotation.__name__:
-                link_class = get_args(field_meta.annotation)[0]
-                field_meta.annotation = link_class
-                field_meta.annotation = link_class
+                field_meta = field_meta.replace(annotation=get_args(field_meta.annotation)[0])
 
         return super().get_field_value(
             field_meta=field_meta,

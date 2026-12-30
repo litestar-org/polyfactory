@@ -36,7 +36,7 @@ def test_custom_naming_fixture_register_decorator(
 def test_register_with_function_error() -> None:
     with pytest.raises(ParameterException):
 
-        @register_fixture  # type: ignore
+        @register_fixture  # type: ignore[call-overload]
         def foo() -> None:
             pass
 

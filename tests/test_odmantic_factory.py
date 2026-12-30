@@ -17,7 +17,7 @@ from polyfactory.decorators import post_generated
 from polyfactory.factories.odmantic_odm_factory import OdmanticModelFactory
 
 
-class OtherEmbeddedDocument(EmbeddedModel):  # type: ignore
+class OtherEmbeddedDocument(EmbeddedModel):  # type: ignore[metaclass]
     name: str
     serial: UUID
     created_on: datetime
@@ -27,7 +27,7 @@ class OtherEmbeddedDocument(EmbeddedModel):  # type: ignore
     bson_binary: bson.Binary
 
 
-class MyEmbeddedDocument(EmbeddedModel):  # type: ignore
+class MyEmbeddedDocument(EmbeddedModel):  # type: ignore[metaclass]
     name: str
     serial: UUID
     other_embedded_document: OtherEmbeddedDocument
@@ -38,7 +38,7 @@ class MyEmbeddedDocument(EmbeddedModel):  # type: ignore
     bson_binary: bson.Binary
 
 
-class MyModel(Model):  # type: ignore
+class MyModel(Model):  # type: ignore[metaclass]
     created_on: datetime
     bson_id: bson.ObjectId
     bson_int64: bson.Int64

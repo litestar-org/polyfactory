@@ -1,21 +1,22 @@
 from __future__ import annotations
 
-import functools
 from collections.abc import Hashable, Mapping
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 
-from typing_extensions import get_args, get_origin
+from typing_extensions import deprecated, get_args, get_origin
 
 from polyfactory.constants import TYPE_MAPPING
+from polyfactory.utils.deprecation import check_for_deprecated_parameters
 from polyfactory.utils.helpers import (
     get_annotation_metadata,
     is_dataclass_instance,
     unwrap_annotated,
     unwrap_new_type,
+    unwrap_to_type,
 )
 from polyfactory.utils.normalize_type import normalize_type
-from polyfactory.utils.predicates import is_annotated, is_new_type, is_union
+from polyfactory.utils.predicates import is_annotated, is_optional, is_union
 from polyfactory.utils.types import NoneType
 
 if TYPE_CHECKING:
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
     from random import Random
     from re import Pattern
 
-    from typing_extensions import NotRequired, Self
+    from typing_extensions import NotRequired, Self, Unpack
 
 
 class Null:
@@ -65,14 +66,29 @@ class Constraints(TypedDict):
     uuid_version: NotRequired[Literal[1, 3, 4, 5]]
 
 
+class FieldMetaChanges(TypedDict, total=False):
+    """The attributes that :meth:`FieldMeta.replace` can change."""
+
+    annotation: Any
+    constraints: Constraints | None
+    default: Any
+    examples: list[Any] | None
+    name: str
+    required: bool
+
+
+_CHILDREN_INFO = (
+    "Use 'FieldMeta.from_type' with their constraints in the annotation instead, e.g. 'list[Annotated[int, Gt(1)]]'"
+)
+
+
 class FieldMeta:
     """Factory field metadata container. This class is used to store the data about a field of a factory's model."""
 
-    __slots__ = ("__dict__", "annotation", "children", "constraints", "default", "examples", "name", "random")
+    __slots__ = ("__dict__", "_children", "annotation", "constraints", "default", "examples", "name", "random")
 
     annotation: Any
     random: Random
-    children: list[FieldMeta] | None
     default: Any
     name: str
     constraints: Constraints | None
@@ -82,7 +98,7 @@ class FieldMeta:
         self,
         *,
         name: str,
-        annotation: type,
+        annotation: Any,
         default: Any = Null,
         children: list[FieldMeta] | None = None,
         constraints: Constraints | None = None,
@@ -90,30 +106,56 @@ class FieldMeta:
         required: bool = True,
     ) -> None:
         """Create a factory field metadata instance."""
+        if children is not None:
+            check_for_deprecated_parameters(
+                "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
+            )
+
         self.annotation = annotation
-        self.children = children
+        self._children = children
         self.default = default
         self.name = name
         self.constraints = constraints
         self.examples = examples
         self.required = required
 
+    @property
+    def children(self) -> list[FieldMeta] | None:
+        """The field metas of the annotation's type arguments, if any."""
+        return self._children
+
+    @children.setter
+    @deprecated(
+        "Setting 'FieldMeta.children' is deprecated since polyfactory 3.6 and will be an error in v4. "
+        "Use 'FieldMeta.replace' with their constraints in the annotation instead, "
+        "e.g. 'list[Annotated[int, Gt(1)]]'"
+    )
+    def children(self, children: list[FieldMeta] | None) -> None:
+        self._children = children
+
+    @property
+    def type(self) -> Any:
+        """The type inside any ``NewType``, ``Annotated`` and type alias. A union is kept whole."""
+        return unwrap_to_type(self.annotation)
+
+    @property
+    def is_optional(self) -> bool:
+        """Whether the value can be ``None``."""
+        return is_optional(self.type)
+
     def __repr__(self) -> str:
         """Return a string representation of the field meta."""
         return f"FieldMeta(name={self.name!r}, annotation={self.annotation!r}, default={self.default!r}, children={self.children!r}, constraints={self.constraints!r})"
 
-    @functools.cached_property
+    @property
     def type_args(self) -> tuple[Any, ...]:
         """Return the normalized type args of the annotation, if any.
 
         :returns: a tuple of types.
         """
-        annotation = self.annotation
-        if is_annotated(annotation):
-            annotation = get_args(self.annotation)[0]
         return tuple(
             TYPE_MAPPING.get(arg, arg) if isinstance(arg, Hashable) else arg  # type: ignore[call-overload]
-            for arg in get_args(annotation)
+            for arg in get_args(self.type)
         )
 
     @classmethod
@@ -132,53 +174,75 @@ class FieldMeta:
         :param annotation: A type annotation.
         :param name: Field name
         :param default: Default value, if any.
-        :param constraints: A dictionary of constraints, if any.
+        :param constraints: A dictionary of constraints, if any. If ``None``, they are read from the annotation.
+        :param children: Deprecated. Children are created from the annotation.
         :param examples: A list of example values, if any.
 
         :returns: A field meta instance.
         """
+        if children is not None:
+            check_for_deprecated_parameters(
+                "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
+            )
+
         annotation = normalize_type(annotation)
         annotated = is_annotated(annotation)
-        if not constraints and annotated:
-            metadata = cls.get_constraints_metadata(annotation)
-            constraints = cls.parse_constraints(metadata)
-        elif not constraints and is_new_type(annotation) and is_annotated(supertype := unwrap_new_type(annotation)):
-            # A NewType keeps the constraints of the annotated type it wraps.
-            constraints = cls.parse_constraints(cls.get_constraints_metadata(supertype))
-
-        if examples is None and annotated:
-            examples = cls.parse_examples(get_annotation_metadata(annotation))
+        if metadata := get_annotation_metadata(annotation):
+            if constraints is None:
+                constraints = cls.parse_constraints(cls.get_constraints_metadata(annotation))
+            if examples is None:
+                examples = cls.parse_examples(metadata)
 
         # annotations can take many forms: Optional, an Annotated type, or anything with __args__
         # in order to normalize the annotation, we need to unwrap the annotation.
         if not annotated and (origin := get_origin(annotation)) and origin in TYPE_MAPPING:
             container = TYPE_MAPPING[origin]
-            annotation = container[get_args(annotation)]  # type: ignore[index]
+            # `typing.List` without arguments has an origin, but is just `list`.
+            annotation = container[get_args(annotation)] if hasattr(annotation, "__args__") else container  # type: ignore[index]
 
         field = cls(
             annotation=annotation,
             name=name,
             default=default,
-            children=children,
             constraints=constraints,
             examples=examples,
             required=required,
         )
 
-        if field.type_args and not field.children:
-            field.children = [
-                cls.from_type(annotation=unwrap_new_type(arg), name=name)
-                for arg in field.type_args
-                if arg is not NoneType
+        children = children or field._children
+        if not children and (type_args := field.type_args):
+            children = [
+                cls.from_type(annotation=unwrap_new_type(arg), name=name) for arg in type_args if arg is not NoneType
             ]
-            if constraints and is_union(get_args(annotation)[0] if annotated else annotation):
+            if constraints and is_union(field.type):
                 # Constraints on a union apply to each of its members, under the member's own.
-                field.children = [
+                children = [
                     cls.from_type(
                         annotation=child.annotation, name=name, constraints={**constraints, **(child.constraints or {})}
                     )
-                    for child in field.children
+                    for child in children
                 ]
+        field._children = children
+        return field
+
+    def replace(self, **changes: Unpack[FieldMetaChanges]) -> Self:
+        """Create a copy of this field meta with some attributes changed.
+
+        Constraints and examples are kept when only the annotation changes. Pass ``None`` to read them from the
+        annotation, or ``constraints={}`` for no constraints.
+
+        The copy is created with :meth:`from_type`, so subclasses with other attributes need to override this.
+
+        :param changes: The attributes to change.
+
+        :returns: A new field meta instance.
+        """
+        values = {name: getattr(self, name) for name in FieldMetaChanges.__annotations__}
+        field = self.from_type(**{**values, **changes})
+        # Only the annotation, and constraints on a union, affect the children.
+        constrains_union = "constraints" in changes and is_union(self.type)
+        if "annotation" not in changes and not constrains_union:
+            field._children = self._children
         return field
 
     @classmethod
