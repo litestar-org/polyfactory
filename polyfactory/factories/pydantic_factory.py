@@ -18,7 +18,6 @@ from polyfactory.factories.base import BuildContext as BaseBuildContext
 from polyfactory.field_meta import _CHILDREN_INFO, Constraints, FieldMeta, Null
 from polyfactory.utils.deprecation import check_for_deprecated_parameters
 from polyfactory.utils.helpers import unwrap_new_type, unwrap_optional, unwrap_to_type
-from polyfactory.utils.normalize_type import normalize_type
 from polyfactory.utils.predicates import is_annotated, is_optional, is_safe_subclass
 from polyfactory.utils.types import NoneType
 from polyfactory.value_generators.primitives import create_random_bytes
@@ -161,12 +160,6 @@ class PydanticFieldMeta(FieldMeta):
 
         :returns: A PydanticFieldMeta instance.
         """
-        field_info = FieldInfo.merge_field_infos(
-            field_info,
-            FieldInfo.from_annotation(normalize_type(field_info.annotation)),
-            alias=field_info.alias,
-        )
-
         if callable(field_info.default_factory):
             default_value = field_info.default_factory
         else:
@@ -177,7 +170,8 @@ class PydanticFieldMeta(FieldMeta):
 
         constraints: PydanticConstraints
         metadata, is_json = [], False
-        for m in field_info.metadata:
+        # Pydantic only collects the outer metadata. It comes last, so that it takes priority.
+        for m in (*cls.get_constraints_metadata(field_info.annotation), *field_info.metadata):
             if not is_json and isinstance(m, Json):  # type: ignore[misc]
                 is_json = True
             elif m is not None:
