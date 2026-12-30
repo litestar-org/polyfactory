@@ -98,8 +98,7 @@ def handle_collection_type(
 ) -> Any:
     """Handle generation of container types recursively.
 
-    Without ``min_items`` and ``max_items``, there is one item for each type argument. With them, a custom class becomes a
-    plain collection, except for a tuple with a type for each item.
+    Without ``min_items`` and ``max_items``, there is one item for each type argument.
 
     :param container_type: A type that can accept type arguments.
     :param factory: A factory.
@@ -114,12 +113,7 @@ def handle_collection_type(
     """
     items: Any
     has_length = min_items is not None or max_items is not None
-    is_item_for_each_type = not has_length or _has_type_for_each_item(field_meta, container_type)
-    if not is_item_for_each_type:
-        # The class of a collection with a length isn't kept.
-        container_type = get_collection_type(container_type)
-
-    if is_item_for_each_type:
+    if not has_length or _has_type_for_each_item(field_meta, container_type):
         items = _generate_item_for_each_type(field_meta, container_type, factory, field_build_parameters, build_context)
     elif issubclass(container_type, Mapping):
         items = handle_constrained_mapping(
