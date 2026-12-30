@@ -28,7 +28,7 @@ def test_str_and_bytes(t: type[Union[str, bytes]]) -> None:
     assert len(value) <= constraints["max_length"]
 
 
-@pytest.mark.parametrize("t", (list[int], set[int], tuple[int], frozenset[int]))
+@pytest.mark.parametrize("t", (list[int], set[int], tuple[int, ...], frozenset[int]))
 def test_collections(t: type[Union[tuple, list, set, frozenset]]) -> None:
     constraints: Constraints = {
         "min_length": 2,
