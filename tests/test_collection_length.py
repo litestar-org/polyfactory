@@ -1,6 +1,8 @@
+import typing
+from collections import Counter
 from dataclasses import make_dataclass
 from enum import Enum
-from typing import Annotated, Any, Literal, Optional, get_args
+from typing import Annotated, Any, Literal, Optional, get_args, get_origin
 
 import pytest
 from annotated_types import Len
@@ -8,6 +10,7 @@ from annotated_types import Len
 from pydantic import BaseModel
 from pydantic.dataclasses import dataclass
 
+from polyfactory.exceptions import ParameterException
 from polyfactory.factories import DataclassFactory
 from polyfactory.factories.pydantic_factory import ModelFactory
 
@@ -275,3 +278,79 @@ def test_dict_length_does_not_depend_on_key_type(item_type: Any) -> None:
 
     # Seeded builds have to stay the same, so the length is chosen first and only limited by running out of values.
     assert lengths(item_type) == [min(length, 2) for length in lengths(int)]
+
+
+@pytest.mark.parametrize("annotation", (list, tuple, set, frozenset, typing.List, typing.Set))  # noqa: UP006
+def test_length_of_bare_collection(annotation: Any) -> None:
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", Annotated[annotation, Len(2, 2)])])
+
+    value = Factory.build().value
+
+    assert isinstance(value, get_origin(annotation) or annotation)
+    assert len(value) == 2
+
+
+def test_counter_with_length() -> None:
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", Annotated[Counter[str], Len(2, 2)])])
+
+    for value in (Factory.build().value, next(iter(Factory.coverage())).value):
+        assert len(value) == 2
+        assert all(isinstance(count, int) for count in value.values())
+
+
+@pytest.mark.parametrize("annotation", (list[int], Annotated[list[int], Len(1)]))
+def test_error_in_provider_is_shown(annotation: Any) -> None:
+    def provider() -> int:
+        msg = "error in provider"
+        raise TypeError(msg)
+
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", annotation)])
+
+        @classmethod
+        def get_provider_map(cls) -> dict[Any, Any]:
+            return {**super().get_provider_map(), int: provider}
+
+    with pytest.raises((TypeError, ParameterException), match="error in provider"):
+        Factory.build()
+
+
+def test_set_of_unhashable_items() -> None:
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", Annotated[set[list[int]], Len(1)])])
+
+    with pytest.raises(ParameterException, match="unhashable type"):
+        Factory.build()
+
+
+@pytest.mark.parametrize("annotation", (list[None], set[None]))
+def test_random_length_of_collection_of_none(annotation: Any) -> None:
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", annotation)])
+        __randomize_collection_length__ = True
+        __min_collection_length__ = 1
+
+    assert set(Factory.build().value) == {None}
+
+
+@pytest.mark.parametrize("randomize", (True, False))
+@pytest.mark.parametrize(
+    ("annotation", "expected"),
+    (
+        (tuple[int, str], [int, str]),
+        (Annotated[tuple[int, str], Len(1)], [int, str]),
+        (Annotated[tuple[int, str], Len(0, 5)], [int, str]),
+        (tuple[()], []),
+    ),
+)
+def test_length_of_fixed_length_tuple_does_not_change(annotation: Any, expected: list[type], randomize: bool) -> None:
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", annotation)])
+        __randomize_collection_length__ = randomize
+        __min_collection_length__ = 3
+
+    for value in (Factory.build().value, next(iter(Factory.coverage())).value):
+        assert isinstance(value, tuple)
+        assert [type(item) for item in value] == expected
