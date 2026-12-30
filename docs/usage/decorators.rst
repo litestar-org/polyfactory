@@ -9,4 +9,6 @@ on the current factory, usually its ``__faker__`` and/or ``__random__`` attribut
     :caption: Using the ``post_generated`` decorator
     :language: python
 
-All classmethod parameters after ``cls`` must be named as the fields this post generated field depends on.
+All classmethod parameters after ``cls`` must be named as the fields this post generated field depends on. They can be post
+generated too, and are then generated first. A parameter with a default doesn't affect the order, so the default is used if
+that field is generated later.

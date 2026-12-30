@@ -23,9 +23,12 @@ class post_generated:  # noqa: N801
         with contextlib.suppress(KeyError):
             return self.cache[objtype]
         fn = self.method.__func__  # pyright: ignore[reportFunctionMemberAccess]
-        fn_args = inspect.getfullargspec(fn).args[1:]
+        spec = inspect.getfullargspec(fn)
+        fn_args = spec.args[1:]
 
         def new_fn(name: str, values: dict[str, Any]) -> Any:  # noqa: ARG001  - investigate @guacs
             return fn(objtype, **{arg: values[arg] for arg in fn_args if arg in values})
 
-        return self.cache.setdefault(objtype, PostGenerated(new_fn))
+        field = PostGenerated(new_fn)
+        field.depends_on = tuple(fn_args[: len(fn_args) - len(spec.defaults or ())])
+        return self.cache.setdefault(objtype, field)

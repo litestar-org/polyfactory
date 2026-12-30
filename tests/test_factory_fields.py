@@ -236,3 +236,68 @@ def test_mutable_defaults() -> None:
 
     next(iter(AFactory.coverage())).a.append("value")
     assert next(iter(AFactory.coverage())).a == []
+
+
+@dataclass
+class Chain:
+    a: str
+    b: str
+    c: str
+
+
+def test_post_generated_fields_are_generated_after_those_they_depend_on() -> None:
+    class ChainFactory(DataclassFactory[Chain]):
+        @post_generated
+        @classmethod
+        def a(cls, b: str, c: str) -> str:
+            return f"a({b}, {c})"
+
+        @post_generated
+        @classmethod
+        def b(cls, c: str) -> str:
+            return f"b({c})"
+
+        @post_generated
+        @classmethod
+        def c(cls) -> str:
+            return "c"
+
+    assert ChainFactory.build() == Chain(a="a(b(c), c)", b="b(c)", c="c")
+    assert list(ChainFactory.coverage()) == [ChainFactory.build()]
+    assert ChainFactory.build(b="x") == Chain(a="a(x, c)", b="x", c="c")
+
+
+def test_post_generated_parameter_with_default_does_not_change_the_order() -> None:
+    class ChainFactory(DataclassFactory[Chain]):
+        c = "c"
+
+        @post_generated
+        @classmethod
+        def a(cls, b: str = "default") -> str:
+            return f"a({b})"
+
+        @post_generated
+        @classmethod
+        def b(cls, a: str) -> str:
+            return f"b({a})"
+
+    expected = Chain(a="a(default)", b="b(a(default))", c="c")
+    assert ChainFactory.build() == expected
+    assert list(ChainFactory.coverage()) == [expected]
+
+
+def test_post_generated_fields_that_depend_on_each_other() -> None:
+    class ChainFactory(DataclassFactory[Chain]):
+        @post_generated
+        @classmethod
+        def a(cls, b: str) -> str:
+            return b
+
+        @post_generated
+        @classmethod
+        def b(cls, a: str) -> str:
+            return a
+
+    for build in (ChainFactory.build, lambda: list(ChainFactory.coverage())):
+        with pytest.raises(TypeError, match=r"missing 1 required positional argument: 'a'"):
+            build()

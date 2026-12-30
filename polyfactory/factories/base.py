@@ -1139,6 +1139,21 @@ class BaseFactory(ABC, Generic[T]):
                 raise ConfigurationException(error_message)
 
     @classmethod
+    def _add_post_generated_values(cls, result: dict[str, Any], generate_post: dict[str, PostGenerated]) -> None:
+        """Add the post generated values to ``result`` in order, except that a field comes after those it depends on."""
+        remaining = dict(generate_post)
+
+        def add_value(name: str) -> None:
+            post_generator = remaining.pop(name)
+            for dependency in post_generator.depends_on:
+                if dependency in remaining:
+                    add_value(dependency)
+            result[name] = post_generator.to_value(name, result)
+
+        while remaining:
+            add_value(next(iter(remaining)))
+
+    @classmethod
     def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
         """Process the given kwargs and generate values for the factory's model.
 
@@ -1184,8 +1199,7 @@ class BaseFactory(ABC, Generic[T]):
 
                 result[field_meta.name] = field_result
 
-        for field_name, post_generator in generate_post.items():
-            result[field_name] = post_generator.to_value(field_name, result)
+        cls._add_post_generated_values(result, generate_post)
 
         return result
 
@@ -1234,8 +1248,7 @@ class BaseFactory(ABC, Generic[T]):
                 )
 
         for resolved in resolve_kwargs_coverage(result):
-            for field_name, post_generator in generate_post.items():
-                resolved[field_name] = post_generator.to_value(field_name, resolved)
+            cls._add_post_generated_values(resolved, generate_post)
             yield resolved
 
     @classmethod
