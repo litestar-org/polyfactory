@@ -12,6 +12,8 @@ from typing_extensions import TypeAliasType
 from pydantic import (
     VERSION,
     BaseModel,
+    Field,
+    Json,
     PositiveFloat,
     conbytes,
     condate,
@@ -22,6 +24,7 @@ from pydantic import (
     conlist,
     conset,
     constr,
+    create_model,
 )
 
 from polyfactory.factories.dataclass_factory import DataclassFactory
@@ -218,3 +221,22 @@ def test_outer_constraint_takes_priority() -> None:
     factory: type[DataclassFactory[Any]] = DataclassFactory.create_factory(model)
 
     assert {instance.value for instance in factory.batch(50)} == {100, 101, 102}
+
+
+@pytest.mark.skipif(VERSION.startswith("1"), reason="Pydantic v1 does not enforce these constraints")
+@pytest.mark.parametrize(
+    ("annotation", "default", "expected"),
+    (
+        (Annotated[ExampleId, Le(102)], ..., {100, 101, 102}),
+        (ExampleId, Field(le=102), {100, 101, 102}),
+        (Annotated[NewType("OfField", Annotated[int, Field(ge=100, le=105)]), Le(102)], ..., {100, 101, 102}),
+        (Annotated[TypeAliasType("Alias", Annotated[int, Ge(100), Le(105)]), Le(102)], ..., {100, 101, 102}),
+        (NewType("OfJson", Json[ExampleId]), ..., {100, 101, 102, 103, 104, 105}),
+    ),
+)
+def test_pydantic_keeps_wrapped_constraints(annotation: Any, default: Any, expected: set[int]) -> None:
+    model = create_model("Model", value=(annotation, default))
+
+    factory = ModelFactory.create_factory(model)
+
+    assert {factory.build().value for _ in range(100)} == expected  # type: ignore[attr-defined]
