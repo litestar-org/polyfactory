@@ -34,7 +34,7 @@ def test_factory_vanilla_dc() -> None:
     assert result.name
     assert result.list_field
     assert result.list_field[0]
-    assert [isinstance(value, int) for value in result.list_field[0].values()]
+    assert all(isinstance(value, int) for value in result.list_field[0].values())
 
 
 def test_factory_pydantic_dc() -> None:
@@ -55,7 +55,7 @@ def test_factory_pydantic_dc() -> None:
     assert result.name
     assert result.list_field
     assert result.list_field[0]
-    assert [isinstance(value, int) for value in result.list_field[0].values()]
+    assert all(isinstance(value, int) for value in result.list_field[0].values())
 
 
 def test_vanilla_dc_with_embedded_model() -> None:
@@ -69,7 +69,7 @@ def test_vanilla_dc_with_embedded_model() -> None:
     result = MyFactory.build()
 
     assert result.people
-    assert [isinstance(person, Person) for person in result.people]
+    assert all(isinstance(person, Person) for person in result.people)
 
 
 def test_pydantic_dc_with_embedded_model() -> None:
@@ -83,7 +83,7 @@ def test_pydantic_dc_with_embedded_model() -> None:
     result = MyFactory.build()
 
     assert result.people
-    assert [isinstance(person, Person) for person in result.people]
+    assert all(isinstance(person, Person) for person in result.people)
 
 
 def test_model_with_embedded_dataclasses() -> None:
