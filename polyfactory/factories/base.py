@@ -770,6 +770,8 @@ class BaseFactory(ABC, Generic[T]):
         if not field_meta.required and create_random_boolean(cls.__random__):
             return Null
 
+        if field_build_parameters:
+            build_context = cls._allow_model_of_field(field_meta, build_context)
         build_context = cls._enter_recursive_alias(field_meta, build_context)
 
         # Comes first, as a union's children carry its constraints.
@@ -804,7 +806,7 @@ class BaseFactory(ABC, Generic[T]):
             return provider()
 
         if BaseFactory.is_factory_type(annotation=unwrapped_annotation):
-            if not field_build_parameters and unwrapped_annotation in build_context["seen_models"]:
+            if unwrapped_annotation in build_context["seen_models"]:
                 return None if field_meta.is_optional else Null
 
             return cls._get_or_create_factory(model=unwrapped_annotation, build_context=build_context).build(
@@ -889,6 +891,8 @@ class BaseFactory(ABC, Generic[T]):
 
         field_meta = cls._resolve_field_meta(field_meta)
         build_context = cls._get_build_context(build_context)
+        if field_build_parameters:
+            build_context = cls._allow_model_of_field(field_meta, build_context)
         build_context = cls._enter_recursive_alias(field_meta, build_context)
         members = cls._get_union_members_to_cover(field_meta, build_context)
         if members is not None:
@@ -923,7 +927,7 @@ class BaseFactory(ABC, Generic[T]):
                 yield CoverageContainerCallable(provider)
 
             elif BaseFactory.is_factory_type(annotation=unwrapped_annotation):
-                if not field_build_parameters and unwrapped_annotation in build_context["seen_models"]:
+                if unwrapped_annotation in build_context["seen_models"]:
                     yield Null
                     continue
 
@@ -975,6 +979,13 @@ class BaseFactory(ABC, Generic[T]):
             members.insert(args.index(NoneType), None)
         # Coverage needs at least one value, so give `None` if every member is left out, as `build` does.
         return members or [None]
+
+    @classmethod
+    def _allow_model_of_field(cls, field_meta: FieldMeta, build_context: BuildContext) -> BuildContext:
+        """Take the model of a field, or of a list's items, out of the types that are being built, so it is built again."""
+        annotation = unwrap_annotation(field_meta.annotation)
+        allowed = (annotation, *get_args(annotation))
+        return {**build_context, "seen_models": {seen for seen in build_context["seen_models"] if seen not in allowed}}
 
     @classmethod
     def _enter_recursive_alias(cls, field_meta: FieldMeta, build_context: BuildContext) -> BuildContext:

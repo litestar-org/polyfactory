@@ -5,9 +5,10 @@ import textwrap
 from collections.abc import Iterable
 from dataclasses import dataclass, field, make_dataclass
 from types import ModuleType
-from typing import Annotated, Any, Callable, Literal, NewType, TypeVar, Union
+from typing import Annotated, Any, Callable, Literal, NewType, Optional, TypeVar, Union
 
 import pytest
+from annotated_types import Len
 
 from pydantic import BaseModel, Field
 from pydantic import __version__ as pydantic_version
@@ -133,6 +134,47 @@ def test_recursive_list_model() -> None:
     book_factory = DataclassFactory.create_factory(Book)
     assert book_factory.build().author.books == []
     assert book_factory.build(author=None).author is None
+
+
+@dataclass
+class NodeWithLength:
+    value: int
+    children: Annotated[list[NodeWithLength], Len(2, 2)]
+    optional_child: Optional[NodeWithLength]  # noqa: UP045
+    optional_children: Optional[Annotated[list[NodeWithLength], Len(1, 1)]] = None  # noqa: UP045
+
+
+@pytest.mark.parametrize("randomize", (True, False))
+@pytest.mark.parametrize(
+    "parameters, expected",
+    (
+        ([{"value": -1}], [-1, 1]),
+        ([{"value": -1}, {"value": -2}], [-1, -2]),
+        ([{"value": -1}, {"value": -2}, {"value": -3}], [-1, -2]),
+    ),
+)
+def test_build_parameters_of_recursive_model(
+    parameters: list[dict[str, int]], expected: list[int], randomize: bool
+) -> None:
+    factory = DataclassFactory.create_factory(
+        NodeWithLength, __randomize_collection_length__=randomize, _extra_providers={int: lambda: 1}
+    )
+
+    result = factory.build(
+        children=parameters, optional_child={"children": parameters}, optional_children=[{"value": -4}]
+    )
+
+    assert result.children == [NodeWithLength(value, [], None) for value in expected]
+    assert result.optional_child == NodeWithLength(1, result.children, None)
+    assert result.optional_children == [NodeWithLength(-4, [], None)]
+
+
+def test_coverage_with_build_parameters_of_recursive_model() -> None:
+    factory = DataclassFactory.create_factory(NodeWithLength, _extra_providers={int: lambda: 1})
+
+    results = list(factory.coverage(children=[], optional_child={"value": -1, "children": []}))
+
+    assert results == [NodeWithLength(1, [], NodeWithLength(-1, [], None)), NodeWithLength(1, [], None)]
 
 
 @pytest.mark.skipif(pydantic_version.startswith("1"), reason="Pydantic v2+ is required for JsonValue")
