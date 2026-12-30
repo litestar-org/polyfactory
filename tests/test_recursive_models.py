@@ -5,7 +5,7 @@ import textwrap
 from collections.abc import Iterable
 from dataclasses import dataclass, field, make_dataclass
 from types import ModuleType
-from typing import Any, Callable, TypeVar, Union
+from typing import Any, Callable, Literal, TypeVar, Union
 
 import pytest
 
@@ -46,6 +46,12 @@ def test_recursive_model() -> None:
 
     assert factory.build(child={"child": None}).child.child is None
 
+    (covered,) = factory.coverage()
+    assert covered.child is covered, "Default is not used"
+    assert isinstance(covered.union_child, int)
+    assert covered.optional_child is None
+    assert covered.list_child == []
+
 
 class PydanticNode(BaseModel):
     value: int
@@ -70,6 +76,38 @@ def test_recursive_pydantic_models(factory_use_construct: bool) -> None:
     assert result.list_child == []
     assert result.recursive_key == {}
     assert result.recursive_value == {}
+
+
+def test_coverage_of_recursive_pydantic_models() -> None:
+    (result,) = ModelFactory.create_factory(PydanticNode).coverage()
+
+    assert result.child is _Sentinel, "Default is not used"  # type: ignore[comparison-overlap]
+    assert isinstance(result.union_child, int)
+    assert result.optional_union_child is None
+    assert result.optional_child is None
+    assert result.list_child == []
+    assert result.recursive_key == {}
+    assert result.recursive_value == {}
+
+
+@dataclass
+class Employee:
+    level: Literal[1, 2]
+    team: Union[Team, None]  # noqa: UP007
+
+
+@dataclass
+class Team:
+    size: Literal[3, 4]
+    lead: Employee = field(default=None)  # type: ignore[assignment]
+
+
+def test_coverage_of_models_that_contain_each_other() -> None:
+    assert list(DataclassFactory.create_factory(Employee).coverage()) == [
+        Employee(level=1, team=Team(size=3)),
+        Employee(level=2, team=Team(size=4)),
+        Employee(level=1, team=None),
+    ]
 
 
 @dataclass

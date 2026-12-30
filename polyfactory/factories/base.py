@@ -923,6 +923,10 @@ class BaseFactory(ABC, Generic[T]):
                 yield CoverageContainerCallable(provider)
 
             elif BaseFactory.is_factory_type(annotation=unwrapped_annotation):
+                if not field_build_parameters and unwrapped_annotation in build_context["seen_models"]:
+                    yield Null
+                    continue
+
                 yield CoverageContainer(
                     cls._get_or_create_factory(model=unwrapped_annotation, build_context=build_context).coverage(
                         _build_context=build_context,
