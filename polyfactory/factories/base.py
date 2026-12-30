@@ -53,7 +53,6 @@ from polyfactory.field_meta import Null
 from polyfactory.fields import Ignore, PostGenerated, Require, Use
 from polyfactory.utils.helpers import (
     flatten_annotation,
-    get_collection_type,
     unwrap_annotation,
     unwrap_args,
     unwrap_optional,
@@ -69,10 +68,6 @@ from polyfactory.utils.predicates import (
 )
 from polyfactory.utils.types import NoneType
 from polyfactory.value_generators.complex_types import handle_collection_type, handle_collection_type_coverage
-from polyfactory.value_generators.constrained_collections import (
-    handle_constrained_collection,
-    handle_constrained_mapping,
-)
 from polyfactory.value_generators.constrained_dates import handle_constrained_date
 from polyfactory.value_generators.constrained_numbers import (
     handle_constrained_decimal,
@@ -653,49 +648,6 @@ class BaseFactory(ABC, Generic[T]):
         )
 
     @classmethod
-    def _handle_constrained_collection_or_mapping(
-        cls,
-        annotation: Any,
-        field_meta: FieldMeta,
-        *,
-        min_items: int | None,
-        max_items: int | None,
-        unique_items: bool = False,
-        field_build_parameters: Any | None,
-        build_context: BuildContext | None,
-    ) -> Any:
-        collection_type = cast("Callable[..., Any]", get_collection_type(annotation))
-        if collection_type is dict:
-            return handle_constrained_mapping(
-                factory=cls,
-                field_meta=field_meta,
-                min_items=min_items,
-                max_items=max_items,
-                field_build_parameters=field_build_parameters,
-                build_context=build_context,
-            )
-
-        item_types = get_args(annotation)
-        if collection_type is tuple and annotation is not tuple and item_types[-1:] != (Ellipsis,):
-            # Each item has its own type, so the length can't change.
-            container_type = get_type_origin(annotation) or annotation
-            return handle_collection_type(field_meta, container_type, cls, field_build_parameters, build_context)
-
-        # A bare collection has no children, as it can have any items. Nor does `List[None]`, as they leave out `None`.
-        item, *_ = field_meta.children or [field_meta.from_type(next(iter(item_types), Any), name=field_meta.name)]
-        return handle_constrained_collection(
-            collection_type=collection_type,
-            factory=cls,
-            field_meta=item,
-            item_type=item.annotation,
-            min_items=min_items,
-            max_items=max_items,
-            unique_items=unique_items,
-            field_build_parameters=field_build_parameters,
-            build_context=build_context,
-        )
-
-    @classmethod
     def get_constrained_field_value(  # noqa: C901, PLR0911
         cls,
         annotation: Any,
@@ -752,14 +704,15 @@ class BaseFactory(ABC, Generic[T]):
                 )
 
             if is_safe_subclass(annotation, (Mapping, Sequence, set, frozenset)):
-                return cls._handle_constrained_collection_or_mapping(
-                    annotation,
+                return handle_collection_type(
                     field_meta,
+                    get_type_origin(annotation) or annotation,
+                    cls,
+                    field_build_parameters=field_build_parameters,
+                    build_context=build_context,
                     min_items=constraints.get("min_length"),
                     max_items=constraints.get("max_length"),
                     unique_items=constraints.get("unique_items", False),
-                    field_build_parameters=field_build_parameters,
-                    build_context=build_context,
                 )
 
             if is_safe_subclass(annotation, date):
@@ -880,22 +833,15 @@ class BaseFactory(ABC, Generic[T]):
             return factory.batch(size=batch_size, _build_context=build_context)
 
         if (origin := get_type_origin(unwrapped_annotation)) and is_safe_subclass(origin, Collection):
-            if cls.__randomize_collection_length__:
-                return cls._handle_constrained_collection_or_mapping(
-                    unwrapped_annotation,
-                    field_meta,
-                    min_items=cls.__min_collection_length__,
-                    max_items=cls.__max_collection_length__,
-                    field_build_parameters=field_build_parameters,
-                    build_context=build_context,
-                )
-
+            has_random_length = cls.__randomize_collection_length__
             return handle_collection_type(
                 field_meta,
                 origin,
                 cls,
                 field_build_parameters=field_build_parameters,
                 build_context=build_context,
+                min_items=cls.__min_collection_length__ if has_random_length else None,
+                max_items=cls.__max_collection_length__ if has_random_length else None,
             )
 
         if is_type_var(unwrapped_annotation):

@@ -1,8 +1,8 @@
 """Collections have to stay the same for custom classes, overridden methods and build parameters."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, make_dataclass
-from typing import Annotated, Any, Generic, TypeVar, cast
+from typing import Annotated, Any, Generic, Literal, TypeVar, cast
 
 import pytest
 from annotated_types import Len
@@ -34,6 +34,23 @@ class ListWithExtend(list[T], Generic[T]):
 class Pair(list[Any], Generic[K, V]): ...
 
 
+class CustomFrozenSet(frozenset[T], Generic[T]): ...
+
+
+class ReadOnlyMapping(Mapping[K, V]):
+    def __init__(self, items: Mapping[K, V]) -> None:
+        self.items_ = dict(items)
+
+    def __getitem__(self, key: K) -> V:
+        return self.items_[key]
+
+    def __iter__(self) -> Iterator[K]:
+        return iter(self.items_)
+
+    def __len__(self) -> int:
+        return len(self.items_)
+
+
 def build_value(annotation: Any, **config: Any) -> Any:
     model = make_dataclass("Model", [("value", annotation)])
     return DataclassFactory.create_factory(model, **config).build().value
@@ -43,6 +60,8 @@ def test_custom_collections() -> None:
     assert len(build_value(DictWithDefaults[str, int])) == 2
     assert build_value(ListWithExtend[int])[0] == "extended"
     assert [type(value) for value in build_value(Pair[int, str])] == [int, str]
+    assert type(build_value(CustomFrozenSet[int])) is CustomFrozenSet
+    assert type(build_value(ReadOnlyMapping[str, int])) is ReadOnlyMapping
 
 
 @pytest.mark.parametrize("randomize", (True, False))
@@ -121,3 +140,17 @@ def test_build_parameters_from_overridden_extract(annotation: Any, randomize: bo
     value = Factory.build(value={"x": -1}).value
 
     assert set(value.values()) == {Item(-1)}
+
+
+@pytest.mark.parametrize("constraints", ({"unique_items": True}, {"min_length": None, "max_length": None}))
+@pytest.mark.parametrize("annotation", (list[int], set[int], dict[str, int]))
+def test_constraints_without_a_length(annotation: Any, constraints: dict[str, Any]) -> None:
+    assert len(build_value(Annotated[annotation, constraints])) == 1
+
+
+def test_coverage_of_read_only_mapping() -> None:
+    model = make_dataclass("Model", [("value", ReadOnlyMapping[Literal["a", "b"], Literal[1, 2]])])
+
+    values: list[Any] = list(DataclassFactory.create_factory(model).coverage())
+
+    assert [dict(value.value) for value in values] == [{"a": 1}, {"b": 2}]
