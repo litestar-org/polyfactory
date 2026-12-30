@@ -1,5 +1,5 @@
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, make_dataclass
 from datetime import date
 from decimal import Decimal
 from types import ModuleType
@@ -7,6 +7,7 @@ from typing import Annotated, Any, Callable, NewType, Optional, Union
 
 import pytest
 from annotated_types import Ge, Le
+from typing_extensions import TypeAliasType
 
 from pydantic import (
     VERSION,
@@ -182,18 +183,38 @@ def test_new_type_keeps_annotated_constraints() -> None:
         assert instance.maybe is None or 100 <= instance.maybe <= 105
 
 
-def test_new_type_keeps_annotated_examples() -> None:
-    class Examples:
-        def __init__(self, *examples: str) -> None:
-            self.examples = list(examples)
+class Examples:
+    def __init__(self, *examples: int) -> None:
+        self.examples = list(examples)
 
-    Currency = NewType("Currency", Annotated[str, Examples("USD", "EUR")])
 
-    @dataclass
-    class Model:
-        value: Currency
+ExampleId = NewType("ExampleId", Annotated[int, Ge(100), Le(105), Examples(101, 102)])
 
-    factory = DataclassFactory.create_factory(Model, __use_examples__=True)
 
-    assert {instance.value for instance in factory.batch(20)} == {"USD", "EUR"}
-    assert [instance.value for instance in factory.coverage()] == ["USD", "EUR"]
+@pytest.mark.parametrize(
+    "annotation",
+    (
+        ExampleId,
+        NewType("Nested", ExampleId),
+        Annotated[ExampleId, "metadata"],
+        TypeAliasType("Alias", ExampleId),
+        NewType("OfAlias", TypeAliasType("Alias", Annotated[ExampleId, "metadata"])),
+    ),
+)
+def test_wrapped_types_keep_annotated_metadata(annotation: Any) -> None:
+    model: Any = make_dataclass("Model", [("value", annotation)])
+
+    factory: type[DataclassFactory[Any]] = DataclassFactory.create_factory(model)
+    assert all(100 <= instance.value <= 105 for instance in factory.batch(20))
+
+    factory = DataclassFactory.create_factory(model, __use_examples__=True)
+    assert {instance.value for instance in factory.batch(20)} == {101, 102}
+    assert [instance.value for instance in factory.coverage()] == [101, 102]
+
+
+def test_outer_constraint_takes_priority() -> None:
+    model: Any = make_dataclass("Model", [("value", Annotated[ExampleId, Le(102)])])
+
+    factory: type[DataclassFactory[Any]] = DataclassFactory.create_factory(model)
+
+    assert {instance.value for instance in factory.batch(50)} == {100, 101, 102}

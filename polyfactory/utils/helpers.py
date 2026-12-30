@@ -66,6 +66,24 @@ def unwrap_annotation(annotation: Any) -> Any:
     return annotation
 
 
+def _unwrap_with_metadata(annotation: Any) -> tuple[Any, list[Any]]:
+    metadata: list[Any] = []
+    # A shortcut for classes, as most fields are.
+    while not isinstance(annotation, type):
+        origin = get_origin(annotation)
+        if origin is Annotated:
+            annotation, *annotated_metadata = get_args(annotation)
+            # The outermost comes last, so that it takes priority.
+            metadata = [*annotated_metadata, *metadata]
+        elif is_type_alias(origin) or is_type_alias(annotation):
+            annotation = normalize_type(annotation)
+        elif is_new_type(annotation):
+            annotation = unwrap_new_type(annotation)
+        else:
+            break
+    return annotation, metadata
+
+
 def unwrap_to_type(annotation: Any) -> Any:
     """Look through NewTypes, ``Annotated`` and type aliases. Unlike ``unwrap_annotation``, this keeps ``Optional``.
 
@@ -73,18 +91,7 @@ def unwrap_to_type(annotation: Any) -> Any:
 
     :returns: The type it stands for.
     """
-    # A shortcut for classes, as most fields are.
-    while not isinstance(annotation, type):
-        origin = get_origin(annotation)
-        if origin is Annotated:
-            annotation = get_args(annotation)[0]
-        elif is_type_alias(origin) or is_type_alias(annotation):
-            annotation = normalize_type(annotation)
-        elif is_new_type(annotation):
-            annotation = unwrap_new_type(annotation)
-        else:
-            break
-    return annotation
+    return _unwrap_with_metadata(annotation)[0]
 
 
 def flatten_annotation(annotation: Any) -> list[Any]:
@@ -164,14 +171,14 @@ def normalize_annotation(annotation: Any) -> Any:
 
 
 def get_annotation_metadata(annotation: Any) -> Sequence[Any]:
-    """Get the metadata in the annotation.
+    """Get the metadata of every ``Annotated`` in the annotation, looking through NewTypes and type aliases.
 
     :param annotation: A type annotation.
 
     :returns: The metadata.
     """
 
-    return get_args(annotation)[1:]
+    return _unwrap_with_metadata(annotation)[1]
 
 
 def get_collection_type(annotation: Any) -> type[list | tuple | set | frozenset | dict | deque]:  # noqa: PLR0911

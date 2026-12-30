@@ -16,7 +16,7 @@ from polyfactory.utils.helpers import (
     unwrap_to_type,
 )
 from polyfactory.utils.normalize_type import normalize_type
-from polyfactory.utils.predicates import is_annotated, is_new_type, is_optional, is_union
+from polyfactory.utils.predicates import is_annotated, is_optional, is_union
 from polyfactory.utils.types import NoneType
 
 if TYPE_CHECKING:
@@ -187,13 +187,11 @@ class FieldMeta:
 
         annotation = normalize_type(annotation)
         annotated = is_annotated(annotation)
-        # A NewType keeps the constraints and examples of the annotated type it wraps.
-        source = unwrap_new_type(annotation) if is_new_type(annotation) else annotation
-        if is_annotated(source):
+        if metadata := get_annotation_metadata(annotation):
             if constraints is None:
-                constraints = cls.parse_constraints(cls.get_constraints_metadata(source))
+                constraints = cls.parse_constraints(cls.get_constraints_metadata(annotation))
             if examples is None:
-                examples = cls.parse_examples(get_annotation_metadata(source))
+                examples = cls.parse_examples(metadata)
 
         # annotations can take many forms: Optional, an Annotated type, or anything with __args__
         # in order to normalize the annotation, we need to unwrap the annotation.
