@@ -930,6 +930,7 @@ class BaseFactory(ABC, Generic[T]):
             yield CoverageContainer(cast("list[Any]", field_meta.examples))
             return
 
+        field_meta = cls._resolve_field_meta(field_meta)
         members = cls._get_union_members_to_cover(field_meta)
         if members is not None:
             for member in members:
@@ -940,8 +941,6 @@ class BaseFactory(ABC, Generic[T]):
             return
 
         for unwrapped_annotation in flatten_annotation(field_meta.annotation):
-            unwrapped_annotation = cls._resolve_forward_references(unwrapped_annotation)  # noqa: PLW2901
-
             if unwrapped_annotation in (None, NoneType):
                 yield None
 
