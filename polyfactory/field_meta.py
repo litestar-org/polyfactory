@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import functools
 from collections.abc import Hashable, Mapping
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
@@ -13,11 +12,11 @@ from polyfactory.utils.helpers import (
     get_annotation_metadata,
     is_dataclass_instance,
     unwrap_annotated,
-    unwrap_annotation,
     unwrap_new_type,
+    unwrap_to_type,
 )
 from polyfactory.utils.normalize_type import normalize_type
-from polyfactory.utils.predicates import is_annotated, is_new_type, is_union
+from polyfactory.utils.predicates import is_annotated, is_new_type, is_optional, is_union
 from polyfactory.utils.types import NoneType
 
 if TYPE_CHECKING:
@@ -99,7 +98,7 @@ class FieldMeta:
         self,
         *,
         name: str,
-        annotation: type,
+        annotation: Any,
         default: Any = Null,
         children: list[FieldMeta] | None = None,
         constraints: Constraints | None = None,
@@ -134,22 +133,29 @@ class FieldMeta:
     def children(self, children: list[FieldMeta] | None) -> None:
         self._children = children
 
+    @property
+    def type(self) -> Any:
+        """The type inside any ``NewType``, ``Annotated`` and type alias. A union is kept whole."""
+        return unwrap_to_type(self.annotation)
+
+    @property
+    def is_optional(self) -> bool:
+        """Whether the value can be ``None``."""
+        return is_optional(self.type)
+
     def __repr__(self) -> str:
         """Return a string representation of the field meta."""
         return f"FieldMeta(name={self.name!r}, annotation={self.annotation!r}, default={self.default!r}, children={self.children!r}, constraints={self.constraints!r})"
 
-    @functools.cached_property
+    @property
     def type_args(self) -> tuple[Any, ...]:
         """Return the normalized type args of the annotation, if any.
 
         :returns: a tuple of types.
         """
-        annotation = self.annotation
-        if is_annotated(annotation):
-            annotation = get_args(self.annotation)[0]
         return tuple(
             TYPE_MAPPING.get(arg, arg) if isinstance(arg, Hashable) else arg  # type: ignore[call-overload]
-            for arg in get_args(annotation)
+            for arg in get_args(self.type)
         )
 
     @classmethod
@@ -195,7 +201,8 @@ class FieldMeta:
         # in order to normalize the annotation, we need to unwrap the annotation.
         if not annotated and (origin := get_origin(annotation)) and origin in TYPE_MAPPING:
             container = TYPE_MAPPING[origin]
-            annotation = container[get_args(annotation)]  # type: ignore[index]
+            # `typing.List` without arguments has an origin, but is just `list`.
+            annotation = container[get_args(annotation)] if hasattr(annotation, "__args__") else container  # type: ignore[index]
 
         field = cls(
             annotation=annotation,
@@ -207,13 +214,11 @@ class FieldMeta:
         )
 
         children = children or field._children
-        if field.type_args and not children:
+        if not children and (type_args := field.type_args):
             children = [
-                cls.from_type(annotation=unwrap_new_type(arg), name=name)
-                for arg in field.type_args
-                if arg is not NoneType
+                cls.from_type(annotation=unwrap_new_type(arg), name=name) for arg in type_args if arg is not NoneType
             ]
-            if constraints and is_union(get_args(annotation)[0] if annotated else annotation):
+            if constraints and is_union(field.type):
                 # Constraints on a union apply to each of its members, under the member's own.
                 children = [
                     cls.from_type(
@@ -239,7 +244,7 @@ class FieldMeta:
         values = {name: getattr(self, name) for name in FieldMetaChanges.__annotations__}
         field = self.from_type(**{**values, **changes})
         # Only the annotation, and constraints on a union, affect the children.
-        constrains_union = "constraints" in changes and is_union(unwrap_annotation(self.annotation))
+        constrains_union = "constraints" in changes and is_union(self.type)
         if "annotation" not in changes and not constrains_union:
             field._children = self._children
         return field

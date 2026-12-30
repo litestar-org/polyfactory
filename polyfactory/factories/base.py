@@ -61,10 +61,8 @@ from polyfactory.utils.helpers import (
 from polyfactory.utils.model_coverage import CoverageContainer, CoverageContainerCallable, resolve_kwargs_coverage
 from polyfactory.utils.predicates import (
     get_type_origin,
-    is_annotated,
     is_forward_ref,
     is_literal,
-    is_optional,
     is_safe_subclass,
     is_type_var,
     is_union,
@@ -783,35 +781,36 @@ class BaseFactory(ABC, Generic[T]):
         if cls.is_ignored_type(field_meta.annotation):
             return None
 
+        field_meta = cls._resolve_field_meta(field_meta)
         if field_build_parameters is None and cls.should_set_none_value(field_meta=field_meta):
             return None
 
         if not field_meta.required and create_random_boolean(cls.__random__):
             return Null
 
-        unwrapped_annotation = unwrap_annotation(field_meta.annotation)
-        unwrapped_annotation = cls._resolve_forward_references(unwrapped_annotation)
+        # Comes first, as a union's children carry its constraints.
+        field_type = field_meta.type
+        if is_union(field_type) and field_meta.children:
+            seen_models = build_context["seen_models"]
+            children = [
+                child
+                for child in map(cls._resolve_field_meta, field_meta.children)
+                if child.type not in seen_models and not cls.is_ignored_type(child.annotation)
+            ]
+            # Either the field is optional, as `None` is not one of the children, or there is nothing left to build.
+            if not children:
+                return None
+
+            return cls.get_field_value(cls.__random__.choice(children), field_build_parameters, build_context)
+
+        # Only for a `FieldMeta` created without `from_type`, which has no children to choose from. Not needed in v4.
+        unwrapped_annotation = unwrap_annotation(field_type)
 
         if is_literal(annotation=unwrapped_annotation) and (literal_args := get_args(unwrapped_annotation)):
             return cls.__random__.choice(literal_args)
 
         if isinstance(unwrapped_annotation, EnumMeta):
             return cls.__random__.choice(list(unwrapped_annotation))
-
-        # A union's children carry its constraints, so choose one before applying constraints.
-        if (is_union(unwrapped_annotation) or is_union(field_meta.annotation)) and field_meta.children:
-            seen_models = build_context["seen_models"]
-            children = [
-                child
-                for child in field_meta.children
-                if child.annotation not in seen_models and not cls.is_ignored_type(child.annotation)
-            ]
-
-            # Either the field is optional, as `None` is not one of the children, or there is nothing left to build.
-            if not children:
-                return None
-
-            return cls.get_field_value(cls.__random__.choice(children), field_build_parameters, build_context)
 
         if field_meta.constraints:
             return cls.get_constrained_field_value(
@@ -827,7 +826,7 @@ class BaseFactory(ABC, Generic[T]):
 
         if BaseFactory.is_factory_type(annotation=unwrapped_annotation):
             if not field_build_parameters and unwrapped_annotation in build_context["seen_models"]:
-                return None if is_optional(field_meta.annotation) else Null
+                return None if field_meta.is_optional else Null
 
             return cls._get_or_create_factory(model=unwrapped_annotation, build_context=build_context).build(
                 _build_context=build_context,
@@ -835,14 +834,15 @@ class BaseFactory(ABC, Generic[T]):
             )
 
         if BaseFactory.is_batch_factory_type(annotation=unwrapped_annotation):
-            factory = cls._get_or_create_factory(model=field_meta.type_args[0], build_context=build_context)
+            model = unwrap_args(unwrapped_annotation)[0]
+            factory = cls._get_or_create_factory(model=model, build_context=build_context)
             if isinstance(field_build_parameters, Sequence):
                 return [
                     factory.build(_build_context=build_context, **field_parameters)
                     for field_parameters in field_build_parameters
                 ]
 
-            if field_meta.type_args[0] in build_context["seen_models"]:
+            if model in build_context["seen_models"]:
                 return []
 
             if not cls.__randomize_collection_length__:
@@ -1004,9 +1004,10 @@ class BaseFactory(ABC, Generic[T]):
         :returns: The members, with ``None`` for ``None`` - or ``None`` to cover the field as a whole, if it is not a
             union or if its children don't line up with its members. Ignored types are left out.
         """
-        annotation, args, children = field_meta.annotation, field_meta.type_args, field_meta.children or []
-        if not is_union(get_args(annotation)[0] if is_annotated(annotation) else annotation):
+        annotation, children = field_meta.type, field_meta.children or []
+        if not is_union(annotation):
             return None
+        args = get_args(annotation)
         if not children or len(children) != sum(arg is not NoneType for arg in args):
             return None
         members: list[FieldMeta | None] = list(children)
@@ -1015,6 +1016,13 @@ class BaseFactory(ABC, Generic[T]):
         members = [member for member in members if member is None or not cls.is_ignored_type(member.annotation)]
         # Coverage needs at least one value, so give `None` if every member is ignored, as `build` does.
         return members or [None]
+
+    @classmethod
+    def _resolve_field_meta(cls, field_meta: FieldMeta) -> FieldMeta:
+        """Replace a field's type if it is one of the factory's forward references, so that its children are known."""
+        field_type = field_meta.type
+        resolved = cls._resolve_forward_references(field_type)
+        return field_meta if resolved is field_type else field_meta.replace(annotation=resolved)
 
     @classmethod
     def _resolve_forward_references(cls, annotation: Any) -> Any:
@@ -1043,11 +1051,7 @@ class BaseFactory(ABC, Generic[T]):
         :returns: A boolean determining whether 'None' should be set for the given field_meta.
 
         """
-        return (
-            cls.__allow_none_optionals__
-            and is_optional(field_meta.annotation)
-            and create_random_boolean(random=cls.__random__)
-        )
+        return cls.__allow_none_optionals__ and field_meta.is_optional and create_random_boolean(random=cls.__random__)
 
     @classmethod
     def should_use_default_value(cls, field_meta: FieldMeta) -> bool:
