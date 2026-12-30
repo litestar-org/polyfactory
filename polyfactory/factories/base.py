@@ -813,11 +813,13 @@ class BaseFactory(ABC, Generic[T]):
             )
 
         provider_map = cls._get_provider_map_for_build(build_context)
-        if provider := (provider_map.get(field_meta.annotation) or provider_map.get(unwrapped_annotation)):
+        if field_build_parameters is None and (
+            provider := (provider_map.get(field_meta.annotation) or provider_map.get(unwrapped_annotation))
+        ):
             return provider()
 
         if BaseFactory.is_factory_type(annotation=unwrapped_annotation):
-            if not field_build_parameters and unwrapped_annotation in build_context["seen_models"]:
+            if field_build_parameters is None and unwrapped_annotation in build_context["seen_models"]:
                 return None if field_meta.is_optional else Null
 
             return cls._get_or_create_factory(model=unwrapped_annotation, build_context=build_context).build(
@@ -825,34 +827,20 @@ class BaseFactory(ABC, Generic[T]):
                 **(field_build_parameters if isinstance(field_build_parameters, Mapping) else {}),
             )
 
-        if BaseFactory.is_batch_factory_type(annotation=unwrapped_annotation):
-            model = unwrap_args(unwrapped_annotation)[0]
-            factory = cls._get_or_create_factory(model=model, build_context=build_context)
-            if isinstance(field_build_parameters, Sequence):
-                return [
-                    factory.build(_build_context=build_context, **field_parameters)
-                    for field_parameters in field_build_parameters
-                ]
-
-            if model in build_context["seen_models"]:
-                return []
-
-            if not cls.__randomize_collection_length__:
-                return [factory.build(_build_context=build_context)]
-
-            batch_size = cls.__random__.randint(cls.__min_collection_length__, cls.__max_collection_length__)
-            return factory.batch(size=batch_size, _build_context=build_context)
-
         if (origin := get_type_origin(unwrapped_annotation)) and is_safe_subclass(origin, Collection):
-            has_random_length = cls.__randomize_collection_length__
+            min_items = max_items = None
+            if isinstance(field_build_parameters, Sequence):
+                min_items = max_items = len(field_build_parameters)
+            elif cls.__randomize_collection_length__:
+                min_items, max_items = cls.__min_collection_length__, cls.__max_collection_length__
             return handle_collection_type(
                 field_meta,
                 origin,
                 cls,
                 field_build_parameters=field_build_parameters,
                 build_context=build_context,
-                min_items=cls.__min_collection_length__ if has_random_length else None,
-                max_items=cls.__max_collection_length__ if has_random_length else None,
+                min_items=min_items,
+                max_items=max_items,
             )
 
         if is_type_var(unwrapped_annotation):

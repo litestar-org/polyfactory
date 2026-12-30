@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Tuple, get_args  # noqa: UP035
 from polyfactory.utils.helpers import get_collection_type, unwrap_annotation
 from polyfactory.utils.model_coverage import CoverageContainer
 from polyfactory.value_generators.constrained_collections import (
+    get_item_parameters,
     handle_constrained_collection,
     handle_constrained_mapping,
 )
@@ -53,19 +54,20 @@ def _generate_item_for_each_type(
     field_build_parameters: Any | None,
     build_context: BuildContext | None,
 ) -> Any:
-    def get_value(child_meta: FieldMeta) -> Any:
-        return factory.get_field_value(
-            child_meta, field_build_parameters=field_build_parameters, build_context=build_context
-        )
-
     children = _get_item_field_metas(field_meta)
     seen_models = factory._get_build_context(build_context)["seen_models"]
-    if any(child.annotation in seen_models for child in children):
+    if not field_build_parameters and any(child.annotation in seen_models for child in children):
         children = []
 
-    if issubclass(container_type, Mapping):
-        return {get_value(key): get_value(value) for key, value in zip(children[::2], children[1::2])}
-    return [get_value(child) for child in children]
+    values = [
+        factory.get_field_value(
+            child,
+            field_build_parameters=get_item_parameters(field_build_parameters, index),
+            build_context=build_context,
+        )
+        for index, child in enumerate(children)
+    ]
+    return dict(zip(values[::2], values[1::2])) if issubclass(container_type, Mapping) else values
 
 
 def _has_type_for_each_item(field_meta: FieldMeta, container_type: type) -> bool:

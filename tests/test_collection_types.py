@@ -1,5 +1,6 @@
 """Collections are built as the class they are annotated with."""
 
+from collections import deque
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, make_dataclass
 from typing import Annotated, Any, Generic, Literal, TypeVar, cast, get_origin
@@ -17,6 +18,13 @@ V = TypeVar("V")
 @dataclass
 class Item:
     x: int
+
+
+@dataclass
+class Node:
+    value: int
+    children: "list[Node]"
+    limited_children: "Annotated[list[Node], Len(1)]"
 
 
 class DictWithDefaults(dict[K, V], Generic[K, V]):
@@ -77,3 +85,34 @@ def test_coverage_of_read_only_mapping() -> None:
     values: list[Any] = list(DataclassFactory.create_factory(model).coverage())
 
     assert [dict(value.value) for value in values] == [{"a": 1}, {"b": 2}]
+
+
+@pytest.mark.parametrize(
+    "annotation, type_, length",
+    ((list[Item], list, 3), (deque[Item], deque, 3), (tuple[Item, ...], tuple, 3), (tuple[Item], tuple, 1)),
+)
+def test_collection_of_models(annotation: Any, type_: Any, length: int) -> None:
+    value = build_value(
+        annotation,
+        __randomize_collection_length__=True,
+        __min_collection_length__=3,
+        __max_collection_length__=3,
+    )
+
+    assert type(value) is type_
+    assert len(value) == length
+    assert all(isinstance(item, Item) for item in value)
+
+
+@pytest.mark.parametrize("annotation, type_", ((list[Item], list), (deque[Item], deque), (tuple[Item], tuple)))
+def test_build_parameters_keep_collection_type(annotation: Any, type_: Any) -> None:
+    model = make_dataclass("Model", [("value", annotation)])
+
+    assert DataclassFactory.create_factory(model).build(value=[{"x": -1}]).value == type_([Item(-1)])
+
+
+@pytest.mark.parametrize("field_name", ("children", "limited_children"))
+def test_build_parameters_for_recursive_model(field_name: str) -> None:
+    result = DataclassFactory.create_factory(Node).build(**{field_name: [{"value": -1}]})
+
+    assert [child.value for child in getattr(result, field_name)] == [-1]

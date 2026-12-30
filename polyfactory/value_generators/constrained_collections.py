@@ -49,7 +49,7 @@ def _count_possible_values(annotation: Any) -> int | None:
     return len(annotation) if isinstance(annotation, EnumMeta) else None
 
 
-def _get_item_parameters(field_build_parameters: Mapping[str, Any] | Sequence[Any] | None, index: int) -> Any:
+def get_item_parameters(field_build_parameters: Mapping[str, Any] | Sequence[Any] | None, index: int) -> Any:
     """Get the build parameters of one item: a mapping is for every item, and a sequence has one for each."""
     if not field_build_parameters:
         return None
@@ -84,7 +84,7 @@ def handle_constrained_collection(
     :returns: A collection value.
     """
     build_context = factory._get_build_context(build_context)
-    if field_meta.annotation in build_context["seen_models"]:
+    if not field_build_parameters and field_meta.annotation in build_context["seen_models"]:
         return collection_type()
 
     unique_items = unique_items or collection_type in (frozenset, set)
@@ -94,7 +94,7 @@ def handle_constrained_collection(
     try:
         length = _get_random_length(factory.__random__, min_items, max_items, max_unique_items)
         for index in _until_full(collection, length):
-            item_parameters = _get_item_parameters(field_build_parameters, index)
+            item_parameters = get_item_parameters(field_build_parameters, index)
             add_item(
                 factory.get_field_value(field_meta, field_build_parameters=item_parameters, build_context=build_context)
             )
