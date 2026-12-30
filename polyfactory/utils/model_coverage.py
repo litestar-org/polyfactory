@@ -85,8 +85,13 @@ class CoverageContainerCallable(CoverageContainerBase, Generic[T]):
     def next_value(self) -> T:
         try:
             return self._func(*self._args, **self._kwargs)
+        except ParameterException:
+            raise
         except Exception as e:
-            msg = f"Unsupported type: {self._func!r}\n\nEither extend the providers map or add a factory function for this type."
+            msg = (
+                f"Could not create a value with {self._func!r}: {e!r}"
+                "\n\nIf this is a type that isn't supported, extend the providers map or add a factory function for it."
+            )
             raise ParameterException(msg) from e
 
     def is_done(self) -> bool:
