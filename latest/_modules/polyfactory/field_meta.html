@@ -243,364 +243,366 @@ data-aria-dark="Switch to auto color mode">
           <h1>Source code for polyfactory.field_meta</h1><div class="highlight"><pre>
 <span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="2">
-</span><span data-line="3"><span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
-</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Mapping</span>
-</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span>
-</span><span data-line="6"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">TypedDict</span><span class="p">,</span> <span class="n">cast</span>
-</span><span data-line="7">
-</span><span data-line="8"><span class="kn">from</span><span class="w"> </span><span class="nn">typing_extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">deprecated</span><span class="p">,</span> <span class="n">get_args</span><span class="p">,</span> <span class="n">get_origin</span>
-</span><span data-line="9">
-</span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_MAPPING</span>
-</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.utils.deprecation</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_for_deprecated_parameters</span>
-</span><span data-line="12"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.utils.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-</span><span data-line="13">    <span class="n">get_annotation_metadata</span><span class="p">,</span>
-</span><span data-line="14">    <span class="n">is_dataclass_instance</span><span class="p">,</span>
-</span><span data-line="15">    <span class="n">unwrap_annotated</span><span class="p">,</span>
-</span><span data-line="16">    <span class="n">unwrap_annotation</span><span class="p">,</span>
-</span><span data-line="17">    <span class="n">unwrap_new_type</span><span class="p">,</span>
-</span><span data-line="18"><span class="p">)</span>
-</span><span data-line="19"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.utils.normalize_type</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalize_type</span>
-</span><span data-line="20"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.utils.predicates</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_annotated</span><span class="p">,</span> <span class="n">is_new_type</span><span class="p">,</span> <span class="n">is_union</span>
-</span><span data-line="21"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.utils.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoneType</span>
-</span><span data-line="22">
-</span><span data-line="23"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-</span><span data-line="24">    <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
-</span><span data-line="25">    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
-</span><span data-line="26">    <span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
-</span><span data-line="27">    <span class="kn">from</span><span class="w"> </span><span class="nn">random</span><span class="w"> </span><span class="kn">import</span> <span class="n">Random</span>
-</span><span data-line="28">    <span class="kn">from</span><span class="w"> </span><span class="nn">re</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pattern</span>
-</span><span data-line="29">
-</span><span data-line="30">    <span class="kn">from</span><span class="w"> </span><span class="nn">typing_extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotRequired</span><span class="p">,</span> <span class="n">Self</span><span class="p">,</span> <span class="n">Unpack</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Mapping</span>
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span>
+</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">TypedDict</span><span class="p">,</span> <span class="n">cast</span>
+</span><span data-line="6">
+</span><span data-line="7"><span class="kn">from</span><span class="w"> </span><span class="nn">typing_extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">deprecated</span><span class="p">,</span> <span class="n">get_args</span><span class="p">,</span> <span class="n">get_origin</span>
+</span><span data-line="8">
+</span><span data-line="9"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_MAPPING</span>
+</span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.utils.deprecation</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_for_deprecated_parameters</span>
+</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.utils.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="12">    <span class="n">get_annotation_metadata</span><span class="p">,</span>
+</span><span data-line="13">    <span class="n">is_dataclass_instance</span><span class="p">,</span>
+</span><span data-line="14">    <span class="n">unwrap_annotated</span><span class="p">,</span>
+</span><span data-line="15">    <span class="n">unwrap_new_type</span><span class="p">,</span>
+</span><span data-line="16">    <span class="n">unwrap_to_type</span><span class="p">,</span>
+</span><span data-line="17"><span class="p">)</span>
+</span><span data-line="18"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.utils.normalize_type</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalize_type</span>
+</span><span data-line="19"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.utils.predicates</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_annotated</span><span class="p">,</span> <span class="n">is_new_type</span><span class="p">,</span> <span class="n">is_optional</span><span class="p">,</span> <span class="n">is_union</span>
+</span><span data-line="20"><span class="kn">from</span><span class="w"> </span><span class="nn">polyfactory.utils.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoneType</span>
+</span><span data-line="21">
+</span><span data-line="22"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+</span><span data-line="23">    <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
+</span><span data-line="24">    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+</span><span data-line="25">    <span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+</span><span data-line="26">    <span class="kn">from</span><span class="w"> </span><span class="nn">random</span><span class="w"> </span><span class="kn">import</span> <span class="n">Random</span>
+</span><span data-line="27">    <span class="kn">from</span><span class="w"> </span><span class="nn">re</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pattern</span>
+</span><span data-line="28">
+</span><span data-line="29">    <span class="kn">from</span><span class="w"> </span><span class="nn">typing_extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotRequired</span><span class="p">,</span> <span class="n">Self</span><span class="p">,</span> <span class="n">Unpack</span>
+</span><span data-line="30">
 </span><span data-line="31">
-</span><span data-line="32">
 <div class="viewcode-block" id="Null">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.Null">[docs]</a>
-</span><span data-line="33"><span class="k">class</span><span class="w"> </span><span class="nc">Null</span><span class="p">:</span>
-</span><span data-line="34"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Sentinel class for empty values&quot;&quot;&quot;</span></div>
+</span><span data-line="32"><span class="k">class</span><span class="w"> </span><span class="nc">Null</span><span class="p">:</span>
+</span><span data-line="33"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Sentinel class for empty values&quot;&quot;&quot;</span></div>
 
+</span><span data-line="34">
 </span><span data-line="35">
-</span><span data-line="36">
 <div class="viewcode-block" id="UrlConstraints">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.UrlConstraints">[docs]</a>
-</span><span data-line="37"><span class="k">class</span><span class="w"> </span><span class="nc">UrlConstraints</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="38">    <span class="n">max_length</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
-</span><span data-line="39">    <span class="n">allowed_schemes</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
-</span><span data-line="40">    <span class="n">host_required</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span>
-</span><span data-line="41">    <span class="n">default_host</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
-</span><span data-line="42">    <span class="n">default_port</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
-</span><span data-line="43">    <span class="n">default_path</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span></div>
+</span><span data-line="36"><span class="k">class</span><span class="w"> </span><span class="nc">UrlConstraints</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
+</span><span data-line="37">    <span class="n">max_length</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+</span><span data-line="38">    <span class="n">allowed_schemes</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+</span><span data-line="39">    <span class="n">host_required</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span>
+</span><span data-line="40">    <span class="n">default_host</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+</span><span data-line="41">    <span class="n">default_port</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+</span><span data-line="42">    <span class="n">default_path</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span></div>
 
+</span><span data-line="43">
 </span><span data-line="44">
-</span><span data-line="45">
 <div class="viewcode-block" id="Constraints">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.Constraints">[docs]</a>
-</span><span data-line="46"><span class="k">class</span><span class="w"> </span><span class="nc">Constraints</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="47"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Metadata regarding a type constraints, if any&quot;&quot;&quot;</span>
-</span><span data-line="48">
-</span><span data-line="49">    <span class="n">allow_inf_nan</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span>
-</span><span data-line="50">    <span class="n">decimal_places</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
-</span><span data-line="51">    <span class="n">ge</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Decimal</span><span class="p">]</span>
-</span><span data-line="52">    <span class="n">gt</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Decimal</span><span class="p">]</span>
-</span><span data-line="53">    <span class="n">item_type</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span>
-</span><span data-line="54">    <span class="n">le</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Decimal</span><span class="p">]</span>
-</span><span data-line="55">    <span class="n">lower_case</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span>
-</span><span data-line="56">    <span class="n">lt</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Decimal</span><span class="p">]</span>
-</span><span data-line="57">    <span class="n">max_digits</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
-</span><span data-line="58">    <span class="n">max_length</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
-</span><span data-line="59">    <span class="n">min_length</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
-</span><span data-line="60">    <span class="n">multiple_of</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Decimal</span><span class="p">]</span>
-</span><span data-line="61">    <span class="n">path_type</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;file&quot;</span><span class="p">,</span> <span class="s2">&quot;dir&quot;</span><span class="p">,</span> <span class="s2">&quot;new&quot;</span><span class="p">]]</span>
-</span><span data-line="62">    <span class="n">pattern</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">Pattern</span><span class="p">]</span>
-</span><span data-line="63">    <span class="n">tz</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="n">datetime</span><span class="o">.</span><span class="n">tzinfo</span><span class="p">]</span>
-</span><span data-line="64">    <span class="n">unique_items</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span>
-</span><span data-line="65">    <span class="n">upper_case</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span>
-</span><span data-line="66">    <span class="n">url</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="n">UrlConstraints</span><span class="p">]</span>
-</span><span data-line="67">    <span class="n">uuid_version</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">]]</span></div>
+</span><span data-line="45"><span class="k">class</span><span class="w"> </span><span class="nc">Constraints</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
+</span><span data-line="46"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Metadata regarding a type constraints, if any&quot;&quot;&quot;</span>
+</span><span data-line="47">
+</span><span data-line="48">    <span class="n">allow_inf_nan</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span>
+</span><span data-line="49">    <span class="n">decimal_places</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+</span><span data-line="50">    <span class="n">ge</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Decimal</span><span class="p">]</span>
+</span><span data-line="51">    <span class="n">gt</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Decimal</span><span class="p">]</span>
+</span><span data-line="52">    <span class="n">item_type</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span>
+</span><span data-line="53">    <span class="n">le</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Decimal</span><span class="p">]</span>
+</span><span data-line="54">    <span class="n">lower_case</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span>
+</span><span data-line="55">    <span class="n">lt</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Decimal</span><span class="p">]</span>
+</span><span data-line="56">    <span class="n">max_digits</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+</span><span data-line="57">    <span class="n">max_length</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+</span><span data-line="58">    <span class="n">min_length</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+</span><span data-line="59">    <span class="n">multiple_of</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Decimal</span><span class="p">]</span>
+</span><span data-line="60">    <span class="n">path_type</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;file&quot;</span><span class="p">,</span> <span class="s2">&quot;dir&quot;</span><span class="p">,</span> <span class="s2">&quot;new&quot;</span><span class="p">]]</span>
+</span><span data-line="61">    <span class="n">pattern</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">Pattern</span><span class="p">]</span>
+</span><span data-line="62">    <span class="n">tz</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="n">datetime</span><span class="o">.</span><span class="n">tzinfo</span><span class="p">]</span>
+</span><span data-line="63">    <span class="n">unique_items</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span>
+</span><span data-line="64">    <span class="n">upper_case</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span>
+</span><span data-line="65">    <span class="n">url</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="n">UrlConstraints</span><span class="p">]</span>
+</span><span data-line="66">    <span class="n">uuid_version</span><span class="p">:</span> <span class="n">NotRequired</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">]]</span></div>
 
+</span><span data-line="67">
 </span><span data-line="68">
-</span><span data-line="69">
 <div class="viewcode-block" id="FieldMetaChanges">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.FieldMetaChanges">[docs]</a>
-</span><span data-line="70"><span class="k">class</span><span class="w"> </span><span class="nc">FieldMetaChanges</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-</span><span data-line="71"><span class="w">    </span><span class="sd">&quot;&quot;&quot;The attributes that :meth:`FieldMeta.replace` can change.&quot;&quot;&quot;</span>
-</span><span data-line="72">
-</span><span data-line="73">    <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span>
-</span><span data-line="74">    <span class="n">constraints</span><span class="p">:</span> <span class="n">Constraints</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="75">    <span class="n">default</span><span class="p">:</span> <span class="n">Any</span>
-</span><span data-line="76">    <span class="n">examples</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="77">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="78">    <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span></div>
+</span><span data-line="69"><span class="k">class</span><span class="w"> </span><span class="nc">FieldMetaChanges</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+</span><span data-line="70"><span class="w">    </span><span class="sd">&quot;&quot;&quot;The attributes that :meth:`FieldMeta.replace` can change.&quot;&quot;&quot;</span>
+</span><span data-line="71">
+</span><span data-line="72">    <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span>
+</span><span data-line="73">    <span class="n">constraints</span><span class="p">:</span> <span class="n">Constraints</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="74">    <span class="n">default</span><span class="p">:</span> <span class="n">Any</span>
+</span><span data-line="75">    <span class="n">examples</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="76">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="77">    <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span></div>
 
+</span><span data-line="78">
 </span><span data-line="79">
-</span><span data-line="80">
-</span><span data-line="81"><span class="n">_CHILDREN_INFO</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="82">    <span class="s2">&quot;Use &#39;FieldMeta.from_type&#39; with their constraints in the annotation instead, e.g. &#39;list[Annotated[int, Gt(1)]]&#39;&quot;</span>
-</span><span data-line="83"><span class="p">)</span>
+</span><span data-line="80"><span class="n">_CHILDREN_INFO</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="81">    <span class="s2">&quot;Use &#39;FieldMeta.from_type&#39; with their constraints in the annotation instead, e.g. &#39;list[Annotated[int, Gt(1)]]&#39;&quot;</span>
+</span><span data-line="82"><span class="p">)</span>
+</span><span data-line="83">
 </span><span data-line="84">
-</span><span data-line="85">
 <div class="viewcode-block" id="FieldMeta">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.FieldMeta">[docs]</a>
-</span><span data-line="86"><span class="k">class</span><span class="w"> </span><span class="nc">FieldMeta</span><span class="p">:</span>
-</span><span data-line="87"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Factory field metadata container. This class is used to store the data about a field of a factory&#39;s model.&quot;&quot;&quot;</span>
-</span><span data-line="88">
-</span><span data-line="89">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;__dict__&quot;</span><span class="p">,</span> <span class="s2">&quot;_children&quot;</span><span class="p">,</span> <span class="s2">&quot;annotation&quot;</span><span class="p">,</span> <span class="s2">&quot;constraints&quot;</span><span class="p">,</span> <span class="s2">&quot;default&quot;</span><span class="p">,</span> <span class="s2">&quot;examples&quot;</span><span class="p">,</span> <span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;random&quot;</span><span class="p">)</span>
-</span><span data-line="90">
-</span><span data-line="91">    <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span>
-</span><span data-line="92">    <span class="n">random</span><span class="p">:</span> <span class="n">Random</span>
-</span><span data-line="93">    <span class="n">default</span><span class="p">:</span> <span class="n">Any</span>
-</span><span data-line="94">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="95">    <span class="n">constraints</span><span class="p">:</span> <span class="n">Constraints</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="96">    <span class="n">examples</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="97">
+</span><span data-line="85"><span class="k">class</span><span class="w"> </span><span class="nc">FieldMeta</span><span class="p">:</span>
+</span><span data-line="86"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Factory field metadata container. This class is used to store the data about a field of a factory&#39;s model.&quot;&quot;&quot;</span>
+</span><span data-line="87">
+</span><span data-line="88">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;__dict__&quot;</span><span class="p">,</span> <span class="s2">&quot;_children&quot;</span><span class="p">,</span> <span class="s2">&quot;annotation&quot;</span><span class="p">,</span> <span class="s2">&quot;constraints&quot;</span><span class="p">,</span> <span class="s2">&quot;default&quot;</span><span class="p">,</span> <span class="s2">&quot;examples&quot;</span><span class="p">,</span> <span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;random&quot;</span><span class="p">)</span>
+</span><span data-line="89">
+</span><span data-line="90">    <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span>
+</span><span data-line="91">    <span class="n">random</span><span class="p">:</span> <span class="n">Random</span>
+</span><span data-line="92">    <span class="n">default</span><span class="p">:</span> <span class="n">Any</span>
+</span><span data-line="93">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="94">    <span class="n">constraints</span><span class="p">:</span> <span class="n">Constraints</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="95">    <span class="n">examples</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="96">
 <div class="viewcode-block" id="FieldMeta.__init__">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.FieldMeta.__init__">[docs]</a>
-</span><span data-line="98">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-</span><span data-line="99">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="100">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="101">        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="102">        <span class="n">annotation</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span>
-</span><span data-line="103">        <span class="n">default</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">Null</span><span class="p">,</span>
-</span><span data-line="104">        <span class="n">children</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">FieldMeta</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="105">        <span class="n">constraints</span><span class="p">:</span> <span class="n">Constraints</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="106">        <span class="n">examples</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="107">        <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="108">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="109"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a factory field metadata instance.&quot;&quot;&quot;</span>
-</span><span data-line="110">        <span class="k">if</span> <span class="n">children</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="111">            <span class="n">check_for_deprecated_parameters</span><span class="p">(</span>
-</span><span data-line="112">                <span class="s2">&quot;3.6&quot;</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="p">((</span><span class="s2">&quot;children&quot;</span><span class="p">,</span> <span class="n">children</span><span class="p">),),</span> <span class="n">removal_in</span><span class="o">=</span><span class="s2">&quot;4.0&quot;</span><span class="p">,</span> <span class="n">info</span><span class="o">=</span><span class="n">_CHILDREN_INFO</span>
-</span><span data-line="113">            <span class="p">)</span>
-</span><span data-line="114">
-</span><span data-line="115">        <span class="bp">self</span><span class="o">.</span><span class="n">annotation</span> <span class="o">=</span> <span class="n">annotation</span>
-</span><span data-line="116">        <span class="bp">self</span><span class="o">.</span><span class="n">_children</span> <span class="o">=</span> <span class="n">children</span>
-</span><span data-line="117">        <span class="bp">self</span><span class="o">.</span><span class="n">default</span> <span class="o">=</span> <span class="n">default</span>
-</span><span data-line="118">        <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>
-</span><span data-line="119">        <span class="bp">self</span><span class="o">.</span><span class="n">constraints</span> <span class="o">=</span> <span class="n">constraints</span>
-</span><span data-line="120">        <span class="bp">self</span><span class="o">.</span><span class="n">examples</span> <span class="o">=</span> <span class="n">examples</span>
-</span><span data-line="121">        <span class="bp">self</span><span class="o">.</span><span class="n">required</span> <span class="o">=</span> <span class="n">required</span></div>
+</span><span data-line="97">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+</span><span data-line="98">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="99">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="100">        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="101">        <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+</span><span data-line="102">        <span class="n">default</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">Null</span><span class="p">,</span>
+</span><span data-line="103">        <span class="n">children</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">FieldMeta</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="104">        <span class="n">constraints</span><span class="p">:</span> <span class="n">Constraints</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="105">        <span class="n">examples</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="106">        <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="107">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="108"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a factory field metadata instance.&quot;&quot;&quot;</span>
+</span><span data-line="109">        <span class="k">if</span> <span class="n">children</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="110">            <span class="n">check_for_deprecated_parameters</span><span class="p">(</span>
+</span><span data-line="111">                <span class="s2">&quot;3.6&quot;</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="p">((</span><span class="s2">&quot;children&quot;</span><span class="p">,</span> <span class="n">children</span><span class="p">),),</span> <span class="n">removal_in</span><span class="o">=</span><span class="s2">&quot;4.0&quot;</span><span class="p">,</span> <span class="n">info</span><span class="o">=</span><span class="n">_CHILDREN_INFO</span>
+</span><span data-line="112">            <span class="p">)</span>
+</span><span data-line="113">
+</span><span data-line="114">        <span class="bp">self</span><span class="o">.</span><span class="n">annotation</span> <span class="o">=</span> <span class="n">annotation</span>
+</span><span data-line="115">        <span class="bp">self</span><span class="o">.</span><span class="n">_children</span> <span class="o">=</span> <span class="n">children</span>
+</span><span data-line="116">        <span class="bp">self</span><span class="o">.</span><span class="n">default</span> <span class="o">=</span> <span class="n">default</span>
+</span><span data-line="117">        <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>
+</span><span data-line="118">        <span class="bp">self</span><span class="o">.</span><span class="n">constraints</span> <span class="o">=</span> <span class="n">constraints</span>
+</span><span data-line="119">        <span class="bp">self</span><span class="o">.</span><span class="n">examples</span> <span class="o">=</span> <span class="n">examples</span>
+</span><span data-line="120">        <span class="bp">self</span><span class="o">.</span><span class="n">required</span> <span class="o">=</span> <span class="n">required</span></div>
 
-</span><span data-line="122">
-</span><span data-line="123">    <span class="nd">@property</span>
-</span><span data-line="124">    <span class="k">def</span><span class="w"> </span><span class="nf">children</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">FieldMeta</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="125"><span class="w">        </span><span class="sd">&quot;&quot;&quot;The field metas of the annotation&#39;s type arguments, if any.&quot;&quot;&quot;</span>
-</span><span data-line="126">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_children</span>
-</span><span data-line="127">
-</span><span data-line="128">    <span class="nd">@children</span><span class="o">.</span><span class="n">setter</span>
-</span><span data-line="129">    <span class="nd">@deprecated</span><span class="p">(</span>
-</span><span data-line="130">        <span class="s2">&quot;Setting &#39;FieldMeta.children&#39; is deprecated since polyfactory 3.6 and will be an error in v4. &quot;</span>
-</span><span data-line="131">        <span class="s2">&quot;Use &#39;FieldMeta.replace&#39; with their constraints in the annotation instead, &quot;</span>
-</span><span data-line="132">        <span class="s2">&quot;e.g. &#39;list[Annotated[int, Gt(1)]]&#39;&quot;</span>
-</span><span data-line="133">    <span class="p">)</span>
-</span><span data-line="134">    <span class="k">def</span><span class="w"> </span><span class="nf">children</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">children</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">FieldMeta</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="135">        <span class="bp">self</span><span class="o">.</span><span class="n">_children</span> <span class="o">=</span> <span class="n">children</span>
-</span><span data-line="136">
+</span><span data-line="121">
+</span><span data-line="122">    <span class="nd">@property</span>
+</span><span data-line="123">    <span class="k">def</span><span class="w"> </span><span class="nf">children</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">FieldMeta</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="124"><span class="w">        </span><span class="sd">&quot;&quot;&quot;The field metas of the annotation&#39;s type arguments, if any.&quot;&quot;&quot;</span>
+</span><span data-line="125">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_children</span>
+</span><span data-line="126">
+</span><span data-line="127">    <span class="nd">@children</span><span class="o">.</span><span class="n">setter</span>
+</span><span data-line="128">    <span class="nd">@deprecated</span><span class="p">(</span>
+</span><span data-line="129">        <span class="s2">&quot;Setting &#39;FieldMeta.children&#39; is deprecated since polyfactory 3.6 and will be an error in v4. &quot;</span>
+</span><span data-line="130">        <span class="s2">&quot;Use &#39;FieldMeta.replace&#39; with their constraints in the annotation instead, &quot;</span>
+</span><span data-line="131">        <span class="s2">&quot;e.g. &#39;list[Annotated[int, Gt(1)]]&#39;&quot;</span>
+</span><span data-line="132">    <span class="p">)</span>
+</span><span data-line="133">    <span class="k">def</span><span class="w"> </span><span class="nf">children</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">children</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">FieldMeta</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="134">        <span class="bp">self</span><span class="o">.</span><span class="n">_children</span> <span class="o">=</span> <span class="n">children</span>
+</span><span data-line="135">
+</span><span data-line="136">    <span class="nd">@property</span>
+</span><span data-line="137">    <span class="k">def</span><span class="w"> </span><span class="nf">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="138"><span class="w">        </span><span class="sd">&quot;&quot;&quot;The type inside any ``NewType``, ``Annotated`` and type alias. A union is kept whole.&quot;&quot;&quot;</span>
+</span><span data-line="139">        <span class="k">return</span> <span class="n">unwrap_to_type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">annotation</span><span class="p">)</span>
+</span><span data-line="140">
+</span><span data-line="141">    <span class="nd">@property</span>
+</span><span data-line="142">    <span class="k">def</span><span class="w"> </span><span class="nf">is_optional</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="143"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Whether the value can be ``None``.&quot;&quot;&quot;</span>
+</span><span data-line="144">        <span class="k">return</span> <span class="n">is_optional</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">type</span><span class="p">)</span>
+</span><span data-line="145">
 <div class="viewcode-block" id="FieldMeta.__repr__">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.FieldMeta.__repr__">[docs]</a>
-</span><span data-line="137">    <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="138"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a string representation of the field meta.&quot;&quot;&quot;</span>
-</span><span data-line="139">        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;FieldMeta(name=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, annotation=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">annotation</span><span class="si">!r}</span><span class="s2">, default=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">default</span><span class="si">!r}</span><span class="s2">, children=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">children</span><span class="si">!r}</span><span class="s2">, constraints=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">constraints</span><span class="si">!r}</span><span class="s2">)&quot;</span></div>
+</span><span data-line="146">    <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="147"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a string representation of the field meta.&quot;&quot;&quot;</span>
+</span><span data-line="148">        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;FieldMeta(name=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, annotation=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">annotation</span><span class="si">!r}</span><span class="s2">, default=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">default</span><span class="si">!r}</span><span class="s2">, children=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">children</span><span class="si">!r}</span><span class="s2">, constraints=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">constraints</span><span class="si">!r}</span><span class="s2">)&quot;</span></div>
 
-</span><span data-line="140">
-<div class="viewcode-block" id="FieldMeta.type_args">
-<a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.FieldMeta.type_args">[docs]</a>
-</span><span data-line="141">    <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
-</span><span data-line="142">    <span class="k">def</span><span class="w"> </span><span class="nf">type_args</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-</span><span data-line="143"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the normalized type args of the annotation, if any.</span>
-</span><span data-line="144">
-</span><span data-line="145"><span class="sd">        :returns: a tuple of types.</span>
-</span><span data-line="146"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="147">        <span class="n">annotation</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">annotation</span>
-</span><span data-line="148">        <span class="k">if</span> <span class="n">is_annotated</span><span class="p">(</span><span class="n">annotation</span><span class="p">):</span>
-</span><span data-line="149">            <span class="n">annotation</span> <span class="o">=</span> <span class="n">get_args</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">annotation</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="150">        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
-</span><span data-line="151">            <span class="n">TYPE_MAPPING</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">arg</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">Hashable</span><span class="p">)</span> <span class="k">else</span> <span class="n">arg</span>  <span class="c1"># type: ignore[call-overload]</span>
-</span><span data-line="152">            <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">get_args</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
-</span><span data-line="153">        <span class="p">)</span></div>
-
-</span><span data-line="154">
+</span><span data-line="149">
+</span><span data-line="150">    <span class="nd">@property</span>
+</span><span data-line="151">    <span class="k">def</span><span class="w"> </span><span class="nf">type_args</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+</span><span data-line="152"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the normalized type args of the annotation, if any.</span>
+</span><span data-line="153">
+</span><span data-line="154"><span class="sd">        :returns: a tuple of types.</span>
+</span><span data-line="155"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="156">        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
+</span><span data-line="157">            <span class="n">TYPE_MAPPING</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">arg</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">Hashable</span><span class="p">)</span> <span class="k">else</span> <span class="n">arg</span>  <span class="c1"># type: ignore[call-overload]</span>
+</span><span data-line="158">            <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">get_args</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">type</span><span class="p">)</span>
+</span><span data-line="159">        <span class="p">)</span>
+</span><span data-line="160">
 <div class="viewcode-block" id="FieldMeta.from_type">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.FieldMeta.from_type">[docs]</a>
-</span><span data-line="155">    <span class="nd">@classmethod</span>
-</span><span data-line="156">    <span class="k">def</span><span class="w"> </span><span class="nf">from_type</span><span class="p">(</span>
-</span><span data-line="157">        <span class="bp">cls</span><span class="p">,</span>
-</span><span data-line="158">        <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-</span><span data-line="159">        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
-</span><span data-line="160">        <span class="n">default</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">Null</span><span class="p">,</span>
-</span><span data-line="161">        <span class="n">constraints</span><span class="p">:</span> <span class="n">Constraints</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="162">        <span class="n">children</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">FieldMeta</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="163">        <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="164">        <span class="n">examples</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="165">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-</span><span data-line="166"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Builder method to create a FieldMeta from a type annotation.</span>
-</span><span data-line="167">
-</span><span data-line="168"><span class="sd">        :param annotation: A type annotation.</span>
-</span><span data-line="169"><span class="sd">        :param name: Field name</span>
-</span><span data-line="170"><span class="sd">        :param default: Default value, if any.</span>
-</span><span data-line="171"><span class="sd">        :param constraints: A dictionary of constraints, if any. If ``None``, they are read from the annotation.</span>
-</span><span data-line="172"><span class="sd">        :param children: Deprecated. Children are created from the annotation.</span>
-</span><span data-line="173"><span class="sd">        :param examples: A list of example values, if any.</span>
-</span><span data-line="174">
-</span><span data-line="175"><span class="sd">        :returns: A field meta instance.</span>
-</span><span data-line="176"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="177">        <span class="k">if</span> <span class="n">children</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="178">            <span class="n">check_for_deprecated_parameters</span><span class="p">(</span>
-</span><span data-line="179">                <span class="s2">&quot;3.6&quot;</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="p">((</span><span class="s2">&quot;children&quot;</span><span class="p">,</span> <span class="n">children</span><span class="p">),),</span> <span class="n">removal_in</span><span class="o">=</span><span class="s2">&quot;4.0&quot;</span><span class="p">,</span> <span class="n">info</span><span class="o">=</span><span class="n">_CHILDREN_INFO</span>
-</span><span data-line="180">            <span class="p">)</span>
-</span><span data-line="181">
-</span><span data-line="182">        <span class="n">annotation</span> <span class="o">=</span> <span class="n">normalize_type</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
-</span><span data-line="183">        <span class="n">annotated</span> <span class="o">=</span> <span class="n">is_annotated</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
-</span><span data-line="184">        <span class="k">if</span> <span class="n">constraints</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">annotated</span><span class="p">:</span>
-</span><span data-line="185">            <span class="n">metadata</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">get_constraints_metadata</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
-</span><span data-line="186">            <span class="n">constraints</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">parse_constraints</span><span class="p">(</span><span class="n">metadata</span><span class="p">)</span>
-</span><span data-line="187">        <span class="k">elif</span> <span class="n">constraints</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">is_new_type</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span> <span class="ow">and</span> <span class="n">is_annotated</span><span class="p">(</span><span class="n">supertype</span> <span class="o">:=</span> <span class="n">unwrap_new_type</span><span class="p">(</span><span class="n">annotation</span><span class="p">)):</span>
-</span><span data-line="188">            <span class="c1"># A NewType keeps the constraints of the annotated type it wraps.</span>
-</span><span data-line="189">            <span class="n">constraints</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">parse_constraints</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="n">get_constraints_metadata</span><span class="p">(</span><span class="n">supertype</span><span class="p">))</span>
-</span><span data-line="190">
-</span><span data-line="191">        <span class="k">if</span> <span class="n">examples</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">annotated</span><span class="p">:</span>
-</span><span data-line="192">            <span class="n">examples</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">parse_examples</span><span class="p">(</span><span class="n">get_annotation_metadata</span><span class="p">(</span><span class="n">annotation</span><span class="p">))</span>
-</span><span data-line="193">
-</span><span data-line="194">        <span class="c1"># annotations can take many forms: Optional, an Annotated type, or anything with __args__</span>
-</span><span data-line="195">        <span class="c1"># in order to normalize the annotation, we need to unwrap the annotation.</span>
-</span><span data-line="196">        <span class="k">if</span> <span class="ow">not</span> <span class="n">annotated</span> <span class="ow">and</span> <span class="p">(</span><span class="n">origin</span> <span class="o">:=</span> <span class="n">get_origin</span><span class="p">(</span><span class="n">annotation</span><span class="p">))</span> <span class="ow">and</span> <span class="n">origin</span> <span class="ow">in</span> <span class="n">TYPE_MAPPING</span><span class="p">:</span>
-</span><span data-line="197">            <span class="n">container</span> <span class="o">=</span> <span class="n">TYPE_MAPPING</span><span class="p">[</span><span class="n">origin</span><span class="p">]</span>
-</span><span data-line="198">            <span class="n">annotation</span> <span class="o">=</span> <span class="n">container</span><span class="p">[</span><span class="n">get_args</span><span class="p">(</span><span class="n">annotation</span><span class="p">)]</span>  <span class="c1"># type: ignore[index]</span>
+</span><span data-line="161">    <span class="nd">@classmethod</span>
+</span><span data-line="162">    <span class="k">def</span><span class="w"> </span><span class="nf">from_type</span><span class="p">(</span>
+</span><span data-line="163">        <span class="bp">cls</span><span class="p">,</span>
+</span><span data-line="164">        <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+</span><span data-line="165">        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+</span><span data-line="166">        <span class="n">default</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">Null</span><span class="p">,</span>
+</span><span data-line="167">        <span class="n">constraints</span><span class="p">:</span> <span class="n">Constraints</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="168">        <span class="n">children</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">FieldMeta</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="169">        <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="170">        <span class="n">examples</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="171">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
+</span><span data-line="172"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Builder method to create a FieldMeta from a type annotation.</span>
+</span><span data-line="173">
+</span><span data-line="174"><span class="sd">        :param annotation: A type annotation.</span>
+</span><span data-line="175"><span class="sd">        :param name: Field name</span>
+</span><span data-line="176"><span class="sd">        :param default: Default value, if any.</span>
+</span><span data-line="177"><span class="sd">        :param constraints: A dictionary of constraints, if any. If ``None``, they are read from the annotation.</span>
+</span><span data-line="178"><span class="sd">        :param children: Deprecated. Children are created from the annotation.</span>
+</span><span data-line="179"><span class="sd">        :param examples: A list of example values, if any.</span>
+</span><span data-line="180">
+</span><span data-line="181"><span class="sd">        :returns: A field meta instance.</span>
+</span><span data-line="182"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="183">        <span class="k">if</span> <span class="n">children</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="184">            <span class="n">check_for_deprecated_parameters</span><span class="p">(</span>
+</span><span data-line="185">                <span class="s2">&quot;3.6&quot;</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="p">((</span><span class="s2">&quot;children&quot;</span><span class="p">,</span> <span class="n">children</span><span class="p">),),</span> <span class="n">removal_in</span><span class="o">=</span><span class="s2">&quot;4.0&quot;</span><span class="p">,</span> <span class="n">info</span><span class="o">=</span><span class="n">_CHILDREN_INFO</span>
+</span><span data-line="186">            <span class="p">)</span>
+</span><span data-line="187">
+</span><span data-line="188">        <span class="n">annotation</span> <span class="o">=</span> <span class="n">normalize_type</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
+</span><span data-line="189">        <span class="n">annotated</span> <span class="o">=</span> <span class="n">is_annotated</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
+</span><span data-line="190">        <span class="k">if</span> <span class="n">constraints</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">annotated</span><span class="p">:</span>
+</span><span data-line="191">            <span class="n">metadata</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">get_constraints_metadata</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
+</span><span data-line="192">            <span class="n">constraints</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">parse_constraints</span><span class="p">(</span><span class="n">metadata</span><span class="p">)</span>
+</span><span data-line="193">        <span class="k">elif</span> <span class="n">constraints</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">is_new_type</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span> <span class="ow">and</span> <span class="n">is_annotated</span><span class="p">(</span><span class="n">supertype</span> <span class="o">:=</span> <span class="n">unwrap_new_type</span><span class="p">(</span><span class="n">annotation</span><span class="p">)):</span>
+</span><span data-line="194">            <span class="c1"># A NewType keeps the constraints of the annotated type it wraps.</span>
+</span><span data-line="195">            <span class="n">constraints</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">parse_constraints</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="n">get_constraints_metadata</span><span class="p">(</span><span class="n">supertype</span><span class="p">))</span>
+</span><span data-line="196">
+</span><span data-line="197">        <span class="k">if</span> <span class="n">examples</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">annotated</span><span class="p">:</span>
+</span><span data-line="198">            <span class="n">examples</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">parse_examples</span><span class="p">(</span><span class="n">get_annotation_metadata</span><span class="p">(</span><span class="n">annotation</span><span class="p">))</span>
 </span><span data-line="199">
-</span><span data-line="200">        <span class="n">field</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span>
-</span><span data-line="201">            <span class="n">annotation</span><span class="o">=</span><span class="n">annotation</span><span class="p">,</span>
-</span><span data-line="202">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-</span><span data-line="203">            <span class="n">default</span><span class="o">=</span><span class="n">default</span><span class="p">,</span>
-</span><span data-line="204">            <span class="n">constraints</span><span class="o">=</span><span class="n">constraints</span><span class="p">,</span>
-</span><span data-line="205">            <span class="n">examples</span><span class="o">=</span><span class="n">examples</span><span class="p">,</span>
-</span><span data-line="206">            <span class="n">required</span><span class="o">=</span><span class="n">required</span><span class="p">,</span>
-</span><span data-line="207">        <span class="p">)</span>
-</span><span data-line="208">
-</span><span data-line="209">        <span class="n">children</span> <span class="o">=</span> <span class="n">children</span> <span class="ow">or</span> <span class="n">field</span><span class="o">.</span><span class="n">_children</span>
-</span><span data-line="210">        <span class="k">if</span> <span class="n">field</span><span class="o">.</span><span class="n">type_args</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">children</span><span class="p">:</span>
-</span><span data-line="211">            <span class="n">children</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="212">                <span class="bp">cls</span><span class="o">.</span><span class="n">from_type</span><span class="p">(</span><span class="n">annotation</span><span class="o">=</span><span class="n">unwrap_new_type</span><span class="p">(</span><span class="n">arg</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="213">                <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">field</span><span class="o">.</span><span class="n">type_args</span>
-</span><span data-line="214">                <span class="k">if</span> <span class="n">arg</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">NoneType</span>
-</span><span data-line="215">            <span class="p">]</span>
-</span><span data-line="216">            <span class="k">if</span> <span class="n">constraints</span> <span class="ow">and</span> <span class="n">is_union</span><span class="p">(</span><span class="n">get_args</span><span class="p">(</span><span class="n">annotation</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">annotated</span> <span class="k">else</span> <span class="n">annotation</span><span class="p">):</span>
-</span><span data-line="217">                <span class="c1"># Constraints on a union apply to each of its members, under the member&#39;s own.</span>
-</span><span data-line="218">                <span class="n">children</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="219">                    <span class="bp">cls</span><span class="o">.</span><span class="n">from_type</span><span class="p">(</span>
-</span><span data-line="220">                        <span class="n">annotation</span><span class="o">=</span><span class="n">child</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">constraints</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">constraints</span><span class="p">,</span> <span class="o">**</span><span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">constraints</span> <span class="ow">or</span> <span class="p">{})}</span>
-</span><span data-line="221">                    <span class="p">)</span>
-</span><span data-line="222">                    <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span>
-</span><span data-line="223">                <span class="p">]</span>
-</span><span data-line="224">        <span class="n">field</span><span class="o">.</span><span class="n">_children</span> <span class="o">=</span> <span class="n">children</span>
-</span><span data-line="225">        <span class="k">return</span> <span class="n">field</span></div>
+</span><span data-line="200">        <span class="c1"># annotations can take many forms: Optional, an Annotated type, or anything with __args__</span>
+</span><span data-line="201">        <span class="c1"># in order to normalize the annotation, we need to unwrap the annotation.</span>
+</span><span data-line="202">        <span class="k">if</span> <span class="ow">not</span> <span class="n">annotated</span> <span class="ow">and</span> <span class="p">(</span><span class="n">origin</span> <span class="o">:=</span> <span class="n">get_origin</span><span class="p">(</span><span class="n">annotation</span><span class="p">))</span> <span class="ow">and</span> <span class="n">origin</span> <span class="ow">in</span> <span class="n">TYPE_MAPPING</span><span class="p">:</span>
+</span><span data-line="203">            <span class="n">container</span> <span class="o">=</span> <span class="n">TYPE_MAPPING</span><span class="p">[</span><span class="n">origin</span><span class="p">]</span>
+</span><span data-line="204">            <span class="c1"># `typing.List` without arguments has an origin, but is just `list`.</span>
+</span><span data-line="205">            <span class="n">annotation</span> <span class="o">=</span> <span class="n">container</span><span class="p">[</span><span class="n">get_args</span><span class="p">(</span><span class="n">annotation</span><span class="p">)]</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">annotation</span><span class="p">,</span> <span class="s2">&quot;__args__&quot;</span><span class="p">)</span> <span class="k">else</span> <span class="n">container</span>  <span class="c1"># type: ignore[index]</span>
+</span><span data-line="206">
+</span><span data-line="207">        <span class="n">field</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span>
+</span><span data-line="208">            <span class="n">annotation</span><span class="o">=</span><span class="n">annotation</span><span class="p">,</span>
+</span><span data-line="209">            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+</span><span data-line="210">            <span class="n">default</span><span class="o">=</span><span class="n">default</span><span class="p">,</span>
+</span><span data-line="211">            <span class="n">constraints</span><span class="o">=</span><span class="n">constraints</span><span class="p">,</span>
+</span><span data-line="212">            <span class="n">examples</span><span class="o">=</span><span class="n">examples</span><span class="p">,</span>
+</span><span data-line="213">            <span class="n">required</span><span class="o">=</span><span class="n">required</span><span class="p">,</span>
+</span><span data-line="214">        <span class="p">)</span>
+</span><span data-line="215">
+</span><span data-line="216">        <span class="n">children</span> <span class="o">=</span> <span class="n">children</span> <span class="ow">or</span> <span class="n">field</span><span class="o">.</span><span class="n">_children</span>
+</span><span data-line="217">        <span class="k">if</span> <span class="ow">not</span> <span class="n">children</span> <span class="ow">and</span> <span class="p">(</span><span class="n">type_args</span> <span class="o">:=</span> <span class="n">field</span><span class="o">.</span><span class="n">type_args</span><span class="p">):</span>
+</span><span data-line="218">            <span class="n">children</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="219">                <span class="bp">cls</span><span class="o">.</span><span class="n">from_type</span><span class="p">(</span><span class="n">annotation</span><span class="o">=</span><span class="n">unwrap_new_type</span><span class="p">(</span><span class="n">arg</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">type_args</span> <span class="k">if</span> <span class="n">arg</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">NoneType</span>
+</span><span data-line="220">            <span class="p">]</span>
+</span><span data-line="221">            <span class="k">if</span> <span class="n">constraints</span> <span class="ow">and</span> <span class="n">is_union</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">type</span><span class="p">):</span>
+</span><span data-line="222">                <span class="c1"># Constraints on a union apply to each of its members, under the member&#39;s own.</span>
+</span><span data-line="223">                <span class="n">children</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="224">                    <span class="bp">cls</span><span class="o">.</span><span class="n">from_type</span><span class="p">(</span>
+</span><span data-line="225">                        <span class="n">annotation</span><span class="o">=</span><span class="n">child</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">constraints</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">constraints</span><span class="p">,</span> <span class="o">**</span><span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">constraints</span> <span class="ow">or</span> <span class="p">{})}</span>
+</span><span data-line="226">                    <span class="p">)</span>
+</span><span data-line="227">                    <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span>
+</span><span data-line="228">                <span class="p">]</span>
+</span><span data-line="229">        <span class="n">field</span><span class="o">.</span><span class="n">_children</span> <span class="o">=</span> <span class="n">children</span>
+</span><span data-line="230">        <span class="k">return</span> <span class="n">field</span></div>
 
-</span><span data-line="226">
+</span><span data-line="231">
 <div class="viewcode-block" id="FieldMeta.replace">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.FieldMeta.replace">[docs]</a>
-</span><span data-line="227">    <span class="k">def</span><span class="w"> </span><span class="nf">replace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">:</span> <span class="n">Unpack</span><span class="p">[</span><span class="n">FieldMetaChanges</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-</span><span data-line="228"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a copy of this field meta with some attributes changed.</span>
-</span><span data-line="229">
-</span><span data-line="230"><span class="sd">        Constraints and examples are kept when only the annotation changes. Pass ``None`` to read them from the</span>
-</span><span data-line="231"><span class="sd">        annotation, or ``constraints={}`` for no constraints.</span>
-</span><span data-line="232">
-</span><span data-line="233"><span class="sd">        The copy is created with :meth:`from_type`, so subclasses with other attributes need to override this.</span>
+</span><span data-line="232">    <span class="k">def</span><span class="w"> </span><span class="nf">replace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">:</span> <span class="n">Unpack</span><span class="p">[</span><span class="n">FieldMetaChanges</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
+</span><span data-line="233"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a copy of this field meta with some attributes changed.</span>
 </span><span data-line="234">
-</span><span data-line="235"><span class="sd">        :param changes: The attributes to change.</span>
-</span><span data-line="236">
-</span><span data-line="237"><span class="sd">        :returns: A new field meta instance.</span>
-</span><span data-line="238"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="239">        <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">FieldMetaChanges</span><span class="o">.</span><span class="vm">__annotations__</span><span class="p">}</span>
-</span><span data-line="240">        <span class="n">field</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">from_type</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="o">**</span><span class="n">values</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">})</span>
-</span><span data-line="241">        <span class="c1"># Only the annotation, and constraints on a union, affect the children.</span>
-</span><span data-line="242">        <span class="n">constrains_union</span> <span class="o">=</span> <span class="s2">&quot;constraints&quot;</span> <span class="ow">in</span> <span class="n">changes</span> <span class="ow">and</span> <span class="n">is_union</span><span class="p">(</span><span class="n">unwrap_annotation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">annotation</span><span class="p">))</span>
-</span><span data-line="243">        <span class="k">if</span> <span class="s2">&quot;annotation&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">changes</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">constrains_union</span><span class="p">:</span>
-</span><span data-line="244">            <span class="n">field</span><span class="o">.</span><span class="n">_children</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_children</span>
-</span><span data-line="245">        <span class="k">return</span> <span class="n">field</span></div>
+</span><span data-line="235"><span class="sd">        Constraints and examples are kept when only the annotation changes. Pass ``None`` to read them from the</span>
+</span><span data-line="236"><span class="sd">        annotation, or ``constraints={}`` for no constraints.</span>
+</span><span data-line="237">
+</span><span data-line="238"><span class="sd">        The copy is created with :meth:`from_type`, so subclasses with other attributes need to override this.</span>
+</span><span data-line="239">
+</span><span data-line="240"><span class="sd">        :param changes: The attributes to change.</span>
+</span><span data-line="241">
+</span><span data-line="242"><span class="sd">        :returns: A new field meta instance.</span>
+</span><span data-line="243"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="244">        <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">FieldMetaChanges</span><span class="o">.</span><span class="vm">__annotations__</span><span class="p">}</span>
+</span><span data-line="245">        <span class="n">field</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">from_type</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="o">**</span><span class="n">values</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">})</span>
+</span><span data-line="246">        <span class="c1"># Only the annotation, and constraints on a union, affect the children.</span>
+</span><span data-line="247">        <span class="n">constrains_union</span> <span class="o">=</span> <span class="s2">&quot;constraints&quot;</span> <span class="ow">in</span> <span class="n">changes</span> <span class="ow">and</span> <span class="n">is_union</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">type</span><span class="p">)</span>
+</span><span data-line="248">        <span class="k">if</span> <span class="s2">&quot;annotation&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">changes</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">constrains_union</span><span class="p">:</span>
+</span><span data-line="249">            <span class="n">field</span><span class="o">.</span><span class="n">_children</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_children</span>
+</span><span data-line="250">        <span class="k">return</span> <span class="n">field</span></div>
 
-</span><span data-line="246">
-</span><span data-line="247">    <span class="nd">@classmethod</span>
-</span><span data-line="248">    <span class="k">def</span><span class="w"> </span><span class="nf">parse_constraints</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">metadata</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="s2">&quot;Constraints&quot;</span><span class="p">:</span>
-</span><span data-line="249">        <span class="n">constraints</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="250">
-</span><span data-line="251">        <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
-</span><span data-line="252">            <span class="k">if</span> <span class="n">is_annotated</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
-</span><span data-line="253">                <span class="n">_</span><span class="p">,</span> <span class="n">inner_metadata</span> <span class="o">=</span> <span class="n">unwrap_annotated</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="254">                <span class="n">constraints</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;dict[str, Any]&quot;</span><span class="p">,</span> <span class="bp">cls</span><span class="o">.</span><span class="n">parse_constraints</span><span class="p">(</span><span class="n">metadata</span><span class="o">=</span><span class="n">inner_metadata</span><span class="p">)))</span>
-</span><span data-line="255">            <span class="k">elif</span> <span class="n">func</span> <span class="o">:=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;func&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
-</span><span data-line="256">                <span class="k">if</span> <span class="n">func</span> <span class="ow">is</span> <span class="nb">str</span><span class="o">.</span><span class="n">islower</span><span class="p">:</span>
-</span><span data-line="257">                    <span class="n">constraints</span><span class="p">[</span><span class="s2">&quot;lower_case&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="258">                <span class="k">elif</span> <span class="n">func</span> <span class="ow">is</span> <span class="nb">str</span><span class="o">.</span><span class="n">isupper</span><span class="p">:</span>
-</span><span data-line="259">                    <span class="n">constraints</span><span class="p">[</span><span class="s2">&quot;upper_case&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="260">                <span class="k">elif</span> <span class="n">func</span> <span class="ow">is</span> <span class="nb">str</span><span class="o">.</span><span class="n">isascii</span><span class="p">:</span>
-</span><span data-line="261">                    <span class="n">constraints</span><span class="p">[</span><span class="s2">&quot;pattern&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;[[:ascii:]]&quot;</span>
-</span><span data-line="262">                <span class="k">elif</span> <span class="n">func</span> <span class="ow">is</span> <span class="nb">str</span><span class="o">.</span><span class="n">isdigit</span><span class="p">:</span>
-</span><span data-line="263">                    <span class="n">constraints</span><span class="p">[</span><span class="s2">&quot;pattern&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;[[:digit:]]&quot;</span>
-</span><span data-line="264">            <span class="k">elif</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">value_dict</span> <span class="o">:=</span> <span class="n">asdict</span><span class="p">(</span><span class="n">value</span><span class="p">))</span> <span class="ow">and</span> <span class="p">(</span><span class="s2">&quot;allowed_schemes&quot;</span> <span class="ow">in</span> <span class="n">value_dict</span><span class="p">):</span>
-</span><span data-line="265">                <span class="n">constraints</span><span class="p">[</span><span class="s2">&quot;url&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value_dict</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
-</span><span data-line="266">            <span class="c1"># This is to support `Constraints`, but we can&#39;t do a isinstance with `Constraints` since isinstance</span>
-</span><span data-line="267">            <span class="c1"># checks with `TypedDict` is not supported.</span>
-</span><span data-line="268">            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-</span><span data-line="269">                <span class="n">constraints</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="270">            <span class="k">else</span><span class="p">:</span>
-</span><span data-line="271">                <span class="n">constraints</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
-</span><span data-line="272">                    <span class="p">{</span>
-</span><span data-line="273">                        <span class="n">k</span><span class="p">:</span> <span class="n">v</span>
-</span><span data-line="274">                        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">{</span>
-</span><span data-line="275">                            <span class="s2">&quot;allow_inf_nan&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;allow_inf_nan&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="276">                            <span class="s2">&quot;decimal_places&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;decimal_places&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="277">                            <span class="s2">&quot;ge&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;ge&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="278">                            <span class="s2">&quot;gt&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;gt&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="279">                            <span class="s2">&quot;item_type&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;item_type&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="280">                            <span class="s2">&quot;le&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;le&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="281">                            <span class="s2">&quot;lower_case&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;to_lower&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="282">                            <span class="s2">&quot;lt&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;lt&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="283">                            <span class="s2">&quot;max_digits&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;max_digits&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="284">                            <span class="s2">&quot;max_length&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;max_length&quot;</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;max_length&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)),</span>
-</span><span data-line="285">                            <span class="s2">&quot;min_length&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;min_length&quot;</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;min_items&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)),</span>
-</span><span data-line="286">                            <span class="s2">&quot;multiple_of&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;multiple_of&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="287">                            <span class="s2">&quot;path_type&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;path_type&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="288">                            <span class="s2">&quot;pattern&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;regex&quot;</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;pattern&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)),</span>
-</span><span data-line="289">                            <span class="s2">&quot;tz&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;tz&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="290">                            <span class="s2">&quot;unique_items&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;unique_items&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="291">                            <span class="s2">&quot;upper_case&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;to_upper&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="292">                            <span class="s2">&quot;uuid_version&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;uuid_version&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-</span><span data-line="293">                        <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="294">                        <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span data-line="295">                    <span class="p">},</span>
-</span><span data-line="296">                <span class="p">)</span>
-</span><span data-line="297">        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;Constraints&quot;</span><span class="p">,</span> <span class="n">constraints</span><span class="p">)</span>
-</span><span data-line="298">
+</span><span data-line="251">
+</span><span data-line="252">    <span class="nd">@classmethod</span>
+</span><span data-line="253">    <span class="k">def</span><span class="w"> </span><span class="nf">parse_constraints</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">metadata</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="s2">&quot;Constraints&quot;</span><span class="p">:</span>
+</span><span data-line="254">        <span class="n">constraints</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="255">
+</span><span data-line="256">        <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
+</span><span data-line="257">            <span class="k">if</span> <span class="n">is_annotated</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+</span><span data-line="258">                <span class="n">_</span><span class="p">,</span> <span class="n">inner_metadata</span> <span class="o">=</span> <span class="n">unwrap_annotated</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="259">                <span class="n">constraints</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;dict[str, Any]&quot;</span><span class="p">,</span> <span class="bp">cls</span><span class="o">.</span><span class="n">parse_constraints</span><span class="p">(</span><span class="n">metadata</span><span class="o">=</span><span class="n">inner_metadata</span><span class="p">)))</span>
+</span><span data-line="260">            <span class="k">elif</span> <span class="n">func</span> <span class="o">:=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;func&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+</span><span data-line="261">                <span class="k">if</span> <span class="n">func</span> <span class="ow">is</span> <span class="nb">str</span><span class="o">.</span><span class="n">islower</span><span class="p">:</span>
+</span><span data-line="262">                    <span class="n">constraints</span><span class="p">[</span><span class="s2">&quot;lower_case&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="263">                <span class="k">elif</span> <span class="n">func</span> <span class="ow">is</span> <span class="nb">str</span><span class="o">.</span><span class="n">isupper</span><span class="p">:</span>
+</span><span data-line="264">                    <span class="n">constraints</span><span class="p">[</span><span class="s2">&quot;upper_case&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="265">                <span class="k">elif</span> <span class="n">func</span> <span class="ow">is</span> <span class="nb">str</span><span class="o">.</span><span class="n">isascii</span><span class="p">:</span>
+</span><span data-line="266">                    <span class="n">constraints</span><span class="p">[</span><span class="s2">&quot;pattern&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;[[:ascii:]]&quot;</span>
+</span><span data-line="267">                <span class="k">elif</span> <span class="n">func</span> <span class="ow">is</span> <span class="nb">str</span><span class="o">.</span><span class="n">isdigit</span><span class="p">:</span>
+</span><span data-line="268">                    <span class="n">constraints</span><span class="p">[</span><span class="s2">&quot;pattern&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;[[:digit:]]&quot;</span>
+</span><span data-line="269">            <span class="k">elif</span> <span class="n">is_dataclass_instance</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">value_dict</span> <span class="o">:=</span> <span class="n">asdict</span><span class="p">(</span><span class="n">value</span><span class="p">))</span> <span class="ow">and</span> <span class="p">(</span><span class="s2">&quot;allowed_schemes&quot;</span> <span class="ow">in</span> <span class="n">value_dict</span><span class="p">):</span>
+</span><span data-line="270">                <span class="n">constraints</span><span class="p">[</span><span class="s2">&quot;url&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value_dict</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
+</span><span data-line="271">            <span class="c1"># This is to support `Constraints`, but we can&#39;t do a isinstance with `Constraints` since isinstance</span>
+</span><span data-line="272">            <span class="c1"># checks with `TypedDict` is not supported.</span>
+</span><span data-line="273">            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+</span><span data-line="274">                <span class="n">constraints</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="275">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="276">                <span class="n">constraints</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+</span><span data-line="277">                    <span class="p">{</span>
+</span><span data-line="278">                        <span class="n">k</span><span class="p">:</span> <span class="n">v</span>
+</span><span data-line="279">                        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">{</span>
+</span><span data-line="280">                            <span class="s2">&quot;allow_inf_nan&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;allow_inf_nan&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="281">                            <span class="s2">&quot;decimal_places&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;decimal_places&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="282">                            <span class="s2">&quot;ge&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;ge&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="283">                            <span class="s2">&quot;gt&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;gt&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="284">                            <span class="s2">&quot;item_type&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;item_type&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="285">                            <span class="s2">&quot;le&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;le&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="286">                            <span class="s2">&quot;lower_case&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;to_lower&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="287">                            <span class="s2">&quot;lt&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;lt&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="288">                            <span class="s2">&quot;max_digits&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;max_digits&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="289">                            <span class="s2">&quot;max_length&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;max_length&quot;</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;max_length&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)),</span>
+</span><span data-line="290">                            <span class="s2">&quot;min_length&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;min_length&quot;</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;min_items&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)),</span>
+</span><span data-line="291">                            <span class="s2">&quot;multiple_of&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;multiple_of&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="292">                            <span class="s2">&quot;path_type&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;path_type&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="293">                            <span class="s2">&quot;pattern&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;regex&quot;</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;pattern&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)),</span>
+</span><span data-line="294">                            <span class="s2">&quot;tz&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;tz&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="295">                            <span class="s2">&quot;unique_items&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;unique_items&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="296">                            <span class="s2">&quot;upper_case&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;to_upper&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="297">                            <span class="s2">&quot;uuid_version&quot;</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;uuid_version&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="298">                        <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="299">                        <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span data-line="300">                    <span class="p">},</span>
+</span><span data-line="301">                <span class="p">)</span>
+</span><span data-line="302">        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;Constraints&quot;</span><span class="p">,</span> <span class="n">constraints</span><span class="p">)</span>
+</span><span data-line="303">
 <div class="viewcode-block" id="FieldMeta.parse_examples">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.FieldMeta.parse_examples">[docs]</a>
-</span><span data-line="299">    <span class="nd">@classmethod</span>
-</span><span data-line="300">    <span class="k">def</span><span class="w"> </span><span class="nf">parse_examples</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">metadata</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="301"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the example values from the given annotation metadata.</span>
-</span><span data-line="302">
-</span><span data-line="303"><span class="sd">        Any metadata object with a non-empty ``examples`` list attribute is supported,</span>
-</span><span data-line="304"><span class="sd">        e.g. ``msgspec.Meta`` or ``pydantic.Field``. If several are given, the last one wins.</span>
-</span><span data-line="305">
-</span><span data-line="306"><span class="sd">        :param metadata: A list of annotation metadata.</span>
+</span><span data-line="304">    <span class="nd">@classmethod</span>
+</span><span data-line="305">    <span class="k">def</span><span class="w"> </span><span class="nf">parse_examples</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">metadata</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="306"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the example values from the given annotation metadata.</span>
 </span><span data-line="307">
-</span><span data-line="308"><span class="sd">        :returns: A list of example values, if any.</span>
-</span><span data-line="309"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="310">        <span class="n">examples</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="311">        <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
-</span><span data-line="312">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value_examples</span> <span class="o">:=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;examples&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="n">value_examples</span><span class="p">:</span>
-</span><span data-line="313">                <span class="n">examples</span> <span class="o">=</span> <span class="n">value_examples</span>
-</span><span data-line="314">        <span class="k">return</span> <span class="n">examples</span></div>
+</span><span data-line="308"><span class="sd">        Any metadata object with a non-empty ``examples`` list attribute is supported,</span>
+</span><span data-line="309"><span class="sd">        e.g. ``msgspec.Meta`` or ``pydantic.Field``. If several are given, the last one wins.</span>
+</span><span data-line="310">
+</span><span data-line="311"><span class="sd">        :param metadata: A list of annotation metadata.</span>
+</span><span data-line="312">
+</span><span data-line="313"><span class="sd">        :returns: A list of example values, if any.</span>
+</span><span data-line="314"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="315">        <span class="n">examples</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="316">        <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
+</span><span data-line="317">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value_examples</span> <span class="o">:=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;examples&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="n">value_examples</span><span class="p">:</span>
+</span><span data-line="318">                <span class="n">examples</span> <span class="o">=</span> <span class="n">value_examples</span>
+</span><span data-line="319">        <span class="k">return</span> <span class="n">examples</span></div>
 
-</span><span data-line="315">
+</span><span data-line="320">
 <div class="viewcode-block" id="FieldMeta.get_constraints_metadata">
 <a class="viewcode-back" href="../../reference/field_meta.html#polyfactory.field_meta.FieldMeta.get_constraints_metadata">[docs]</a>
-</span><span data-line="316">    <span class="nd">@classmethod</span>
-</span><span data-line="317">    <span class="k">def</span><span class="w"> </span><span class="nf">get_constraints_metadata</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="318"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the metadatas of the constraints from the given annotation.</span>
-</span><span data-line="319">
-</span><span data-line="320"><span class="sd">        :param annotation: A type annotation.</span>
-</span><span data-line="321"><span class="sd">        :param random: An instance of random.Random.</span>
-</span><span data-line="322">
-</span><span data-line="323"><span class="sd">        :returns: A list of the metadata in the annotation.</span>
-</span><span data-line="324"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="325">
-</span><span data-line="326">        <span class="k">return</span> <span class="n">get_annotation_metadata</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span></div>
+</span><span data-line="321">    <span class="nd">@classmethod</span>
+</span><span data-line="322">    <span class="k">def</span><span class="w"> </span><span class="nf">get_constraints_metadata</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">annotation</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="323"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the metadatas of the constraints from the given annotation.</span>
+</span><span data-line="324">
+</span><span data-line="325"><span class="sd">        :param annotation: A type annotation.</span>
+</span><span data-line="326"><span class="sd">        :param random: An instance of random.Random.</span>
+</span><span data-line="327">
+</span><span data-line="328"><span class="sd">        :returns: A list of the metadata in the annotation.</span>
+</span><span data-line="329"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="330">
+</span><span data-line="331">        <span class="k">return</span> <span class="n">get_annotation_metadata</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span></div>
 </div>
 
 </span></pre></div>
