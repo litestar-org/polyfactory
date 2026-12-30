@@ -13,7 +13,11 @@ from polyfactory.factories.dataclass_factory import DataclassFactory
 from polyfactory.factories.pydantic_factory import ModelFactory
 
 
-class _Sentinel: ...
+class _SentinelType: ...
+
+
+# typed as Any so it can stand in for a model instance
+_Sentinel: Any = _SentinelType
 
 
 @dataclass
@@ -22,11 +26,11 @@ class Node:
     union_child: Union[Node, int]  # noqa: UP007
     list_child: list[Node]
     optional_child: Union[Node, None]  # noqa: UP007
-    child: Node = field(default=_Sentinel)  # type: ignore[assignment]
+    child: Node = field(default=_Sentinel)
 
     def __post_init__(self) -> None:
         # Emulate recursive models set by external init, e.g. ORM relationships
-        if self.child is _Sentinel:  # type: ignore[comparison-overlap]
+        if self.child is _Sentinel:
             self.child = self
 
 
@@ -48,7 +52,7 @@ class PydanticNode(BaseModel):
     list_child: list[PydanticNode]
     optional_union_child: Union[PydanticNode, None]  # noqa: UP007
     optional_child: Union[PydanticNode, None]  # noqa: UP007
-    child: PydanticNode = Field(default=_Sentinel)  # type: ignore[assignment]
+    child: PydanticNode = Field(default=_Sentinel)
     recursive_key: dict[PydanticNode, Any]
     recursive_value: dict[str, PydanticNode]
 
@@ -58,7 +62,7 @@ def test_recursive_pydantic_models(factory_use_construct: bool) -> None:
     factory = ModelFactory.create_factory(PydanticNode)
 
     result = factory.build(factory_use_construct)
-    assert result.child is _Sentinel, "Default is not used"  # type: ignore[comparison-overlap]
+    assert result.child is _Sentinel, "Default is not used"
     assert isinstance(result.union_child, int)
     assert result.optional_union_child is None
     assert result.optional_child is None

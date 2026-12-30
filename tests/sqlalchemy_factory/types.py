@@ -31,7 +31,7 @@ class SetLike(Generic[T]):
     def __init__(self) -> None:
         self.data: set[T] = set()
 
-    @collection.appender  # type: ignore[misc]
+    @collection.appender  # type: ignore[untyped-decorator]
     def append(self, item: T) -> None:
         self.data.add(item)
 

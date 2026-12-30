@@ -361,7 +361,7 @@ class SQLAlchemyFactory(BaseFactory[T], Generic[T]):
                         msg,
                     )
 
-                annotation = duck_typed_as[entity_class]  # pyright: ignore[reportIndexIssue]
+                annotation = cast("type[Any]", duck_typed_as[entity_class])  # pyright: ignore[reportIndexIssue]
         else:
             annotation = dict[Any, entity_class]
 
