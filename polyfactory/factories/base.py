@@ -40,7 +40,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from faker import Faker
-from typing_extensions import Self, get_args, get_origin, get_original_bases
+from typing_extensions import NotRequired, Self, get_args, get_origin, get_original_bases
 
 from polyfactory.constants import (
     DEFAULT_RANDOM,
@@ -96,6 +96,8 @@ class BuildContext(TypedDict):
     seen_models: set[type]
     # Each factory's ``get_provider_map()``, built once per build rather than once per field.
     provider_maps: dict[type, dict[Any, Callable[[], Any]]]
+    # The factories created during the build, by the factory that needs them and their model.
+    factories: NotRequired[dict[tuple[type, type], type[BaseFactory[Any]]]]
 
 
 class BaseFactory(ABC, Generic[T]):
@@ -262,12 +264,13 @@ class BaseFactory(ABC, Generic[T]):
         :returns: BuildContext
         """
         if build_context is None:
-            return {"seen_models": set(), "provider_maps": {}}
+            return {"seen_models": set(), "provider_maps": {}, "factories": {}}
 
-        # `provider_maps` is shared, not copied, so the whole build uses one cache.
+        # `provider_maps` and `factories` are shared, not copied, so the whole build uses one cache.
         return {
             **build_context,
             "seen_models": copy.copy(build_context["seen_models"]),
+            "factories": build_context.get("factories", {}),
         }
 
     @classmethod
@@ -418,6 +421,14 @@ class BaseFactory(ABC, Generic[T]):
         if factory := BaseFactory._factory_type_mapping.get(model):
             return factory
 
+        # A context from elsewhere may have no cache.
+        factories = build_context.get("factories", {}) if build_context else {}
+        if (cls, model) not in factories:
+            factories[cls, model] = cls._create_factory_for_model(model, build_context)
+        return factories[cls, model]
+
+    @classmethod
+    def _create_factory_for_model(cls, model: type[U], build_context: BuildContext | None) -> type[BaseFactory[U]]:
         config = cls._get_config(build_context)
 
         if cls.__base_factory_overrides__:
