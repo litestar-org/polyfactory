@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, MutableMapping, MutableSequence, MutableSet
 from collections.abc import Set as AbstractSet
 from inspect import isabstract
-from typing import TYPE_CHECKING, Any, get_args
+from typing import TYPE_CHECKING, Any, Tuple, get_args  # noqa: UP035
 
 from polyfactory.utils.helpers import get_collection_type, unwrap_annotation
 from polyfactory.utils.model_coverage import CoverageContainer
@@ -73,7 +73,7 @@ def _has_type_for_each_item(field_meta: FieldMeta, container_type: type) -> bool
     if not issubclass(container_type, tuple):
         return False
     annotation = unwrap_annotation(field_meta.type)
-    return annotation is not tuple and get_args(annotation)[-1:] != (Ellipsis,)
+    return annotation not in (tuple, Tuple) and get_args(annotation)[-1:] != (Ellipsis,)  # noqa: UP006
 
 
 def _get_missing_item_field_meta(field_meta: FieldMeta) -> FieldMeta:

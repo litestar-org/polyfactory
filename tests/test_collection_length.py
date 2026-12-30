@@ -280,7 +280,7 @@ def test_dict_length_does_not_depend_on_key_type(item_type: Any) -> None:
     assert lengths(item_type) == [min(length, 2) for length in lengths(int)]
 
 
-@pytest.mark.parametrize("annotation", (list, tuple, set, frozenset, typing.List, typing.Set))  # noqa: UP006
+@pytest.mark.parametrize("annotation", (list, tuple, set, frozenset, typing.List, typing.Set, typing.Tuple))  # noqa: UP006
 def test_length_of_bare_collection(annotation: Any) -> None:
     class Factory(DataclassFactory[Any]):
         __model__ = make_dataclass("Model", [("value", Annotated[annotation, Len(2, 2)])])
