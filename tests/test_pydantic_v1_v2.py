@@ -79,6 +79,16 @@ def test_build_v1_with_constrained_fields() -> None:
     ModelFactory.create_factory(Foo).build()
 
 
+@skip_pydantic_v1_on_py314
+def test_build_v1_with_unique_items_and_no_length() -> None:
+    from pydantic.v1.fields import Field  # noqa: PLC0415
+
+    class Foo(BaseModelV1):
+        a: list[int] = Field(..., unique_items=True)
+
+    assert len(ModelFactory.create_factory(Foo).build().a) == 1
+
+
 def test_build_v2_with_constrained_fields() -> None:
     from pydantic.fields import Field  # noqa: PLC0415
 
