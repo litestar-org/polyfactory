@@ -164,14 +164,20 @@ def normalize_annotation(annotation: Any) -> Any:
 
 
 def get_annotation_metadata(annotation: Any) -> Sequence[Any]:
-    """Get the metadata in the annotation.
+    """Get the metadata in the annotation, including any inside NewTypes and type aliases.
 
     :param annotation: A type annotation.
 
-    :returns: The metadata.
+    :returns: The metadata. The outermost comes last, so that it takes priority.
     """
+    if is_annotated(annotation):
+        inner, *metadata = get_args(annotation)
+        return [*get_annotation_metadata(inner), *metadata]
 
-    return get_args(annotation)[1:]
+    if is_new_type(annotation) or is_type_alias(annotation) or is_type_alias(get_origin(annotation)):
+        return get_annotation_metadata(normalize_type(unwrap_new_type(annotation)))
+
+    return []
 
 
 def get_collection_type(annotation: Any) -> type[list | tuple | set | frozenset | dict | deque]:  # noqa: PLR0911
