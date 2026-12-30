@@ -770,9 +770,7 @@ class BaseFactory(ABC, Generic[T]):
         if not field_meta.required and create_random_boolean(cls.__random__):
             return Null
 
-        if field_build_parameters:
-            build_context = cls._allow_model_of_field(field_meta, build_context)
-        build_context = cls._enter_recursive_alias(field_meta, build_context)
+        build_context = cls._get_field_context(field_meta, field_build_parameters, build_context)
 
         # Comes first, as a union's children carry its constraints.
         field_type = field_meta.type
@@ -891,9 +889,7 @@ class BaseFactory(ABC, Generic[T]):
 
         field_meta = cls._resolve_field_meta(field_meta)
         build_context = cls._get_build_context(build_context)
-        if field_build_parameters:
-            build_context = cls._allow_model_of_field(field_meta, build_context)
-        build_context = cls._enter_recursive_alias(field_meta, build_context)
+        build_context = cls._get_field_context(field_meta, field_build_parameters, build_context)
         members = cls._get_union_members_to_cover(field_meta, build_context)
         if members is not None:
             for member in members:
@@ -981,22 +977,21 @@ class BaseFactory(ABC, Generic[T]):
         return members or [None]
 
     @classmethod
-    def _allow_model_of_field(cls, field_meta: FieldMeta, build_context: BuildContext) -> BuildContext:
-        """Take the model of a field, or of a list's items, out of the types that are being built, so it is built again."""
-        annotation = unwrap_annotation(field_meta.annotation)
-        allowed = (annotation, *get_args(annotation))
-        return {**build_context, "seen_models": {seen for seen in build_context["seen_models"] if seen not in allowed}}
-
-    @classmethod
-    def _enter_recursive_alias(cls, field_meta: FieldMeta, build_context: BuildContext) -> BuildContext:
-        """Add a recursive type alias to the types that are being built, as is done for models."""
-        alias = field_meta.recursive_alias
-        if not alias:
-            return build_context
-        if not field_meta.can_build(set()):
-            msg = f"The type of field '{field_meta.name}' always contains itself: {field_meta.type}"
-            raise ParameterException(msg)
-        return {**build_context, "seen_models": {*build_context["seen_models"], alias}}
+    def _get_field_context(
+        cls, field_meta: FieldMeta, field_build_parameters: Any | None, build_context: BuildContext
+    ) -> BuildContext:
+        """Get the build context for a field, with the types that can't be built again inside it."""
+        seen_models = build_context["seen_models"]
+        if field_build_parameters:
+            # A model, or a list's items, that values were passed for is built again.
+            annotation = unwrap_annotation(field_meta.annotation)
+            seen_models = seen_models - {annotation, *get_args(annotation)}
+        if alias := field_meta.recursive_alias:
+            if not field_meta.can_build(set()):
+                msg = f"The type of field '{field_meta.name}' always contains itself: {field_meta.type}"
+                raise ParameterException(msg)
+            seen_models = seen_models | {alias}
+        return {**build_context, "seen_models": seen_models}
 
     @classmethod
     def _get_union_members(cls, field_meta: FieldMeta, build_context: BuildContext) -> list[FieldMeta]:
