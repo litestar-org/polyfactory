@@ -1,7 +1,9 @@
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any, Callable, Generic, TypeVar
 
 import pytest
+from faker import Faker
 
 from pydantic import BaseModel
 
@@ -171,3 +173,51 @@ def test_nested_factory_uses_its_own_provider_map() -> None:
 
     assert outer.a == 1
     assert outer.inner.b == 2
+
+
+def test_built_in_providers_use_new_random_and_faker() -> None:
+    class Model(BaseModel):
+        random_value: bytes
+        faker_value: int
+
+    class Factory(ModelFactory[Model]): ...
+
+    Factory.build()
+
+    Factory.seed_random(1)
+    expected = Factory.build()
+    assert Factory.build() != expected
+    Factory.seed_random(1)
+    assert Factory.build() == expected
+
+    Factory.__faker__ = Faker()
+    Factory.__faker__.seed_instance(2)
+    expected = Factory.build()
+    Factory.__faker__ = Faker()
+    Factory.__faker__.seed_instance(2)
+    assert Factory.build().faker_value == expected.faker_value
+
+
+def test_first_build_while_datetime_is_replaced() -> None:
+    """Libraries such as freezegun replace ``datetime`` in every module for a while."""
+
+    @dataclass
+    class Model:
+        created: datetime
+        day: date
+
+    class ModelFactory(DataclassFactory[Model]): ...
+
+    class FakeDatetime(datetime): ...
+
+    class FakeDate(date): ...
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr("polyfactory.factories.base.datetime", FakeDatetime)
+        monkeypatch.setattr("polyfactory.factories.base.date", FakeDate)
+        with pytest.raises(ParameterException):
+            ModelFactory.build()
+
+    result = ModelFactory.build()
+    assert isinstance(result.created, datetime)
+    assert isinstance(result.day, date)

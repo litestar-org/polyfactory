@@ -4,7 +4,6 @@ import warnings
 from collections.abc import Mapping
 from contextlib import suppress
 from datetime import timezone
-from functools import partial
 from os.path import realpath
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, ForwardRef, Generic, TypeVar, cast
@@ -571,42 +570,42 @@ class ModelFactory(BaseFactory[T], Generic[T]):
         )
 
     @classmethod
-    def get_provider_map(cls) -> dict[Any, Callable[[], Any]]:
+    def _create_built_in_providers(cls) -> dict[Any, Callable[[], Any]]:
         mapping: dict[Any, Callable[[], Any]] = {
-            ByteSize: cls.__faker__.pyint,
-            PositiveInt: cls.__faker__.pyint,
+            ByteSize: lambda: cls.__faker__.pyint(),
+            PositiveInt: lambda: cls.__faker__.pyint(),
             NegativeFloat: lambda: cls.__random__.uniform(-100, -1),
             NegativeInt: lambda: cls.__faker__.pyint() * -1,
-            PositiveFloat: cls.__faker__.pyint,
+            PositiveFloat: lambda: cls.__faker__.pyint(),
             NonPositiveFloat: lambda: cls.__random__.uniform(-100, 0),
-            NonNegativeInt: cls.__faker__.pyint,
-            StrictInt: cls.__faker__.pyint,
-            StrictBool: cls.__faker__.pybool,
+            NonNegativeInt: lambda: cls.__faker__.pyint(),
+            StrictInt: lambda: cls.__faker__.pyint(),
+            StrictBool: lambda: cls.__faker__.pybool(),
             StrictBytes: lambda: create_random_bytes(cls.__random__),
-            StrictFloat: cls.__faker__.pyfloat,
-            StrictStr: cls.__faker__.pystr,
-            EmailStr: cls.__faker__.free_email,
-            NameEmail: cls.__faker__.free_email,
-            Json: cls.__faker__.json,
-            PaymentCardNumber: cls.__faker__.credit_card_number,
-            AnyUrl: cls.__faker__.url,
-            AnyHttpUrl: cls.__faker__.url,
-            HttpUrl: cls.__faker__.url,
+            StrictFloat: lambda: cls.__faker__.pyfloat(),
+            StrictStr: lambda: cls.__faker__.pystr(),
+            EmailStr: lambda: cls.__faker__.free_email(),
+            NameEmail: lambda: cls.__faker__.free_email(),
+            Json: lambda: cls.__faker__.json(),
+            PaymentCardNumber: lambda: cls.__faker__.credit_card_number(),
+            AnyUrl: lambda: cls.__faker__.url(),
+            AnyHttpUrl: lambda: cls.__faker__.url(),
+            HttpUrl: lambda: cls.__faker__.url(),
             SecretBytes: lambda: create_random_bytes(cls.__random__),
-            SecretStr: cls.__faker__.pystr,
-            IPvAnyAddress: cls.__faker__.ipv4,
-            IPvAnyInterface: cls.__faker__.ipv4,
+            SecretStr: lambda: cls.__faker__.pystr(),
+            IPvAnyAddress: lambda: cls.__faker__.ipv4(),
+            IPvAnyInterface: lambda: cls.__faker__.ipv4(),
             IPvAnyNetwork: lambda: cls.__faker__.ipv4(network=True),
-            PastDate: cls.__faker__.past_date,
-            FutureDate: cls.__faker__.future_date,
+            PastDate: lambda: cls.__faker__.past_date(),
+            FutureDate: lambda: cls.__faker__.future_date(),
         }
 
         # v1 only values
         mapping.update(
             {
-                pydantic_v1.AnyUrl: cls.__faker__.url,
-                pydantic_v1.AnyHttpUrl: cls.__faker__.url,
-                pydantic_v1.HttpUrl: cls.__faker__.url,
+                pydantic_v1.AnyUrl: lambda: cls.__faker__.url(),
+                pydantic_v1.AnyHttpUrl: lambda: cls.__faker__.url(),
+                pydantic_v1.HttpUrl: lambda: cls.__faker__.url(),
                 pydantic_v1.PyObject: lambda: "decimal.Decimal",
                 pydantic_v1.AmqpDsn: lambda: "amqps://example.com",
                 pydantic_v1.KafkaDsn: lambda: "kafka://localhost:9092",
@@ -616,11 +615,11 @@ class ModelFactory(BaseFactory[T], Generic[T]):
                 pydantic_v1.DirectoryPath: lambda: Path(realpath(__file__)).parent,
                 pydantic_v1.UUID1: uuid1,
                 pydantic_v1.UUID3: lambda: uuid3(NAMESPACE_DNS, cls.__faker__.pystr()),
-                pydantic_v1.UUID4: cls.__faker__.uuid4,
+                pydantic_v1.UUID4: lambda: cls.__faker__.uuid4(),
                 pydantic_v1.UUID5: lambda: uuid5(NAMESPACE_DNS, cls.__faker__.pystr()),
-                Color: cls.__faker__.hex_color,  # pyright: ignore[reportGeneralTypeIssues]
-                pydantic_v1.EmailStr: cls.__faker__.free_email,
-                pydantic_v1.NameEmail: cls.__faker__.free_email,
+                Color: lambda: cls.__faker__.hex_color(),  # pyright: ignore[reportGeneralTypeIssues]
+                pydantic_v1.EmailStr: lambda: cls.__faker__.free_email(),
+                pydantic_v1.NameEmail: lambda: cls.__faker__.free_email(),
             },
         )
 
@@ -628,10 +627,10 @@ class ModelFactory(BaseFactory[T], Generic[T]):
             mapping.update(
                 {
                     # pydantic v2 specific types
-                    pydantic.PastDatetime: cls.__faker__.past_datetime,
-                    pydantic.FutureDatetime: cls.__faker__.future_datetime,
-                    pydantic.AwareDatetime: partial(cls.__faker__.date_time, timezone.utc),
-                    pydantic.NaiveDatetime: cls.__faker__.date_time,
+                    pydantic.PastDatetime: lambda: cls.__faker__.past_datetime(),
+                    pydantic.FutureDatetime: lambda: cls.__faker__.future_datetime(),
+                    pydantic.AwareDatetime: lambda: cls.__faker__.date_time(timezone.utc),
+                    pydantic.NaiveDatetime: lambda: cls.__faker__.date_time(),
                     pydantic.networks.AmqpDsn: lambda: "amqps://example.com",
                     pydantic.networks.KafkaDsn: lambda: "kafka://localhost:9092",
                     pydantic.networks.PostgresDsn: lambda: "postgresql://user@localhost",
@@ -643,7 +642,7 @@ class ModelFactory(BaseFactory[T], Generic[T]):
                 },
             )
 
-        mapping.update(super().get_provider_map())
+        mapping.update(super()._create_built_in_providers())
         return mapping
 
 

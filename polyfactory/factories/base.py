@@ -9,7 +9,6 @@ from contextlib import suppress
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from enum import EnumMeta
-from functools import partial
 from importlib import import_module
 from ipaddress import (
     IPv4Address,
@@ -203,6 +202,8 @@ class BaseFactory(ABC, Generic[T]):
     # Non-public attributes
     _extra_providers: dict[Any, Callable[[], Any]] | None = None
     """Used to copy providers from once base factory to another dynamically generated factory for a class"""
+    _built_in_providers: ClassVar[dict[Any, Callable[[], Any]]]
+    """The providers of the library itself, created once per factory"""
 
     def __init_subclass__(cls, *args: Any, **kwargs: Any) -> None:
         super().__init_subclass__(*args, **kwargs)
@@ -550,6 +551,21 @@ class BaseFactory(ABC, Generic[T]):
         :returns: a dictionary mapping types to callables.
 
         """
+        # Only the factory's own class, as each provider uses the faker and random of the class it was created for.
+        if "_built_in_providers" not in cls.__dict__:
+            cls._built_in_providers = cls._create_built_in_providers()
+        return {
+            **cls._built_in_providers,
+            # Not reused, as freezegun replaces these two types in this module while time is frozen.
+            datetime: lambda: cls.__faker__.date_time_between(),
+            date: lambda: cls.__faker__.date_this_decade(),
+            **(cls._providers or {}),
+            **(cls._extra_providers or {}),
+        }
+
+    @classmethod
+    def _create_built_in_providers(cls) -> dict[Any, Callable[[], Any]]:
+        """Create the providers of the library itself. They are reused, so read the faker and random when called."""
 
         def _create_generic_fn() -> Callable:
             """Return a generic lambda"""
@@ -559,28 +575,26 @@ class BaseFactory(ABC, Generic[T]):
             Any: lambda: create_random_string(cls.__random__, min_length=1, max_length=10),
             # primitives
             object: object,
-            float: cls.__faker__.pyfloat,
-            int: cls.__faker__.pyint,
-            bool: cls.__faker__.pybool,
-            str: cls.__faker__.pystr,
-            bytes: partial(create_random_bytes, cls.__random__),
+            float: lambda: cls.__faker__.pyfloat(),
+            int: lambda: cls.__faker__.pyint(),
+            bool: lambda: cls.__faker__.pybool(),
+            str: lambda: cls.__faker__.pystr(),
+            bytes: lambda: create_random_bytes(cls.__random__),
             # built-in objects
-            dict: cls.__faker__.pydict,
-            tuple: cls.__faker__.pytuple,
-            list: cls.__faker__.pylist,
-            set: cls.__faker__.pyset,
+            dict: lambda: cls.__faker__.pydict(),
+            tuple: lambda: cls.__faker__.pytuple(),
+            list: lambda: cls.__faker__.pylist(),
+            set: lambda: cls.__faker__.pyset(),
             frozenset: lambda: frozenset(cls.__faker__.pylist()),
             deque: lambda: deque(cls.__faker__.pylist()),
             # standard library objects
             Path: lambda: Path(realpath(__file__)),
-            Decimal: cls.__faker__.pydecimal,
+            Decimal: lambda: cls.__faker__.pydecimal(),
             UUID: lambda: UUID(str(cls.__faker__.uuid4())),
             # datetime
-            datetime: cls.__faker__.date_time_between,
-            date: cls.__faker__.date_this_decade,
-            time: cls.__faker__.time_object,
-            timedelta: cls.__faker__.time_delta,
-            ZoneInfo: cls.__faker__.pytimezone,
+            time: lambda: cls.__faker__.time_object(),
+            timedelta: lambda: cls.__faker__.time_delta(),
+            ZoneInfo: lambda: cls.__faker__.pytimezone(),
             # ip addresses
             IPv4Address: lambda: ip_address(cls.__faker__.ipv4()),
             IPv4Interface: lambda: ip_interface(cls.__faker__.ipv4()),
@@ -592,8 +606,6 @@ class BaseFactory(ABC, Generic[T]):
             Callable: _create_generic_fn,
             abc.Callable: _create_generic_fn,
             Counter: lambda: Counter(cls.__faker__.pystr()),
-            **(cls._providers or {}),
-            **(cls._extra_providers or {}),
         }
 
     @overload
