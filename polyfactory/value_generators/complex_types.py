@@ -114,10 +114,14 @@ def handle_collection_type(
     """
     items: Any
     has_length = min_items is not None or max_items is not None
-    if not has_length or _has_type_for_each_item(field_meta, container_type):
+    is_item_for_each_type = not has_length or _has_type_for_each_item(field_meta, container_type)
+    if not is_item_for_each_type:
+        # The class of a collection with a length isn't kept.
+        container_type = get_collection_type(container_type)
+
+    if is_item_for_each_type:
         items = _generate_item_for_each_type(field_meta, container_type, factory, field_build_parameters, build_context)
     elif issubclass(container_type, Mapping):
-        container_type = get_collection_type(container_type)
         items = handle_constrained_mapping(
             factory=factory,
             field_meta=field_meta,
@@ -127,7 +131,6 @@ def handle_collection_type(
             build_context=build_context,
         )
     else:
-        container_type = get_collection_type(container_type)
         item = field_meta.children[0] if field_meta.children else _get_missing_item_field_meta(field_meta)
         items_type: type[Any] = set if issubclass(container_type, AbstractSet) else list
         items = handle_constrained_collection(
