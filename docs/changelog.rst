@@ -4,6 +4,27 @@ Changelog
 
 All commits to this project will be documented in this file.
 
+`Release [v3.6.0] - 2026-12-30 <https://github.com/litestar-org/polyfactory/releases/tag/v3.6.0>`_
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+* `See All commits in v3.6.0 <https://github.com/litestar-org/polyfactory/commits/v3.6.0>`_
+
+`730b57c <https://github.com/litestar-org/polyfactory/commit/730b57c1a2d723add95b29805184187dd7de3f61>`_ ... `a4a6222 <https://github.com/litestar-org/polyfactory/commit/a4a62227e3bbabf2c5e5a4a9b3e992284d829144>`_ | `See diff for 3.6.0 <https://github.com/litestar-org/polyfactory/compare/730b57c1a2d723add95b29805184187dd7de3f61...a4a62227e3bbabf2c5e5a4a9b3e992284d829144>`_
+
+Bug Fixes
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* (`2d66c2a <https://github.com/litestar-org/polyfactory/commit/2d66c2ae83938ef3f4f845ea4444ec1182077cd7>`_)  - Leave ignored types out of unions (#970)  by `@adhtruong <https://github.com/adhtruong>`_ in `#970 <https://github.com/litestar-org/polyfactory/pull/970>`_
+* (`eef24d3 <https://github.com/litestar-org/polyfactory/commit/eef24d342a62ed4e983e55dd7021fbcdcc9f61d7>`_)  - Stop build from hanging when a collection runs out of unique values (#971)  by `@adhtruong <https://github.com/adhtruong>`_ in `#971 <https://github.com/litestar-org/polyfactory/pull/971>`_
+* (`14716a5 <https://github.com/litestar-org/polyfactory/commit/14716a56c9d0dca806b3fc34bbaeab0e24e45d28>`_)  - Build every union member and see wrapped optionals (#972)  by `@adhtruong <https://github.com/adhtruong>`_ in `#972 <https://github.com/litestar-org/polyfactory/pull/972>`_
+* (`53d5c44 <https://github.com/litestar-org/polyfactory/commit/53d5c44e2d11cca8cb7f3ee8a782570bac2c1492>`_)  - Keep constraints and examples of wrapped types (#974)  by `@adhtruong <https://github.com/adhtruong>`_ in `#974 <https://github.com/litestar-org/polyfactory/pull/974>`_
+* (`50391a0 <https://github.com/litestar-org/polyfactory/commit/50391a07e042bf3450d611ed9d0d64d6657fe231>`_)  - Show the real error when coverage can't create a value (#975)  by `@adhtruong <https://github.com/adhtruong>`_ in `#975 <https://github.com/litestar-org/polyfactory/pull/975>`_
+* (`9529fc1 <https://github.com/litestar-org/polyfactory/commit/9529fc1552a61514d49416b32946c467363f85d4>`_)  - Keep constraints wrapped inside a constrained Pydantic field (#976)  by `@adhtruong <https://github.com/adhtruong>`_ in `#976 <https://github.com/litestar-org/polyfactory/pull/976>`_
+
+Features
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* (`d6cba56 <https://github.com/litestar-org/polyfactory/commit/d6cba568df7329b513987c885824a3113296f8dc>`_)  - Add FieldMeta.replace and deprecate setting children (#969)  by `@adhtruong <https://github.com/adhtruong>`_ in `#969 <https://github.com/litestar-org/polyfactory/pull/969>`_
+
 `Release [v3.5.1] - 2026-12-29 <https://github.com/litestar-org/polyfactory/releases/tag/v3.5.1>`_
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 * `See All commits in v3.5.1 <https://github.com/litestar-org/polyfactory/commits/v3.5.1>`_

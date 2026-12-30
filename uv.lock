@@ -1548,7 +1548,7 @@ wheels = [
 
 [[package]]
 name = "polyfactory"
-version = "3.5.1"
+version = "3.6.0"
 source = { editable = "." }
 default-groups = ["dev", "docs", "lint", "pydantic", "test"]
 dependencies = [
