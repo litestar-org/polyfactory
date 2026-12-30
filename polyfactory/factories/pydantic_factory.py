@@ -99,6 +99,8 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel
 
+    from polyfactory.providers import FieldProvider, ProviderMap
+
 T = TypeVar("T", bound="BaseModel")
 
 _IS_PYDANTIC_V1 = VERSION.startswith("1")
@@ -434,6 +436,13 @@ class ModelFactory(BaseFactory[T], Generic[T]):
                     for field_name, field_info in cls.__model__.model_fields.items()  # pyright: ignore[reportGeneralTypeIssues]
                 ]
         return cls._fields_metadata
+
+    @classmethod
+    def _get_field_provider(cls, field_meta: FieldMeta, provider_map: ProviderMap) -> FieldProvider | None:
+        # The provider is for the value inside the JSON, which is built as a field of its own.
+        if (field_meta.constraints or {}).get("json"):
+            return None
+        return super()._get_field_provider(field_meta, provider_map)
 
     @classmethod
     def get_constrained_field_value(

@@ -50,6 +50,7 @@ from polyfactory.constants import (
 from polyfactory.exceptions import ConfigurationException, MissingBuildKwargException, ParameterException
 from polyfactory.field_meta import Null
 from polyfactory.fields import Ignore, PostGenerated, Require, Use
+from polyfactory.providers import FieldProvider, ProviderInfo, ProviderMap
 from polyfactory.utils.helpers import (
     flatten_annotation,
     unwrap_annotation,
@@ -94,7 +95,7 @@ F = TypeVar("F", bound="BaseFactory[Any]")
 class BuildContext(TypedDict):
     seen_models: set[type]
     # Each factory's ``get_provider_map()``, built once per build rather than once per field.
-    provider_maps: dict[type, dict[Any, Callable[[], Any]]]
+    provider_maps: dict[type, ProviderMap]
 
 
 class BaseFactory(ABC, Generic[T]):
@@ -272,7 +273,7 @@ class BaseFactory(ABC, Generic[T]):
         }
 
     @classmethod
-    def _get_provider_map_for_build(cls, build_context: BuildContext | None) -> dict[Any, Callable[[], Any]]:
+    def _get_provider_map_for_build(cls, build_context: BuildContext | None) -> ProviderMap:
         """Return ``get_provider_map()``, computed at most once per factory per build.
 
         Falls back to an uncached call when the context has no cache, e.g. when called directly without one.
@@ -282,10 +283,38 @@ class BaseFactory(ABC, Generic[T]):
         :returns: a dictionary mapping types to callables.
         """
         if build_context is None or (provider_maps := build_context.get("provider_maps")) is None:
-            return cls.get_provider_map()
+            return ProviderMap(cls.get_provider_map())
         if (provider_map := provider_maps.get(cls)) is None:
-            provider_map = provider_maps[cls] = cls.get_provider_map()
+            provider_map = provider_maps[cls] = ProviderMap(cls.get_provider_map())
         return provider_map
+
+    @classmethod
+    def _get_field_provider(cls, field_meta: FieldMeta, provider_map: ProviderMap) -> FieldProvider | None:
+        """Get the ``FieldProvider`` for a field, unless another provider is more specific."""
+        return provider_map.get_field_provider(field_meta)
+
+    @classmethod
+    def _create_default_value(cls, field_meta: FieldMeta, build_context: BuildContext) -> Any:
+        """Create the value of a field that has a ``FieldProvider``, as if it had no provider."""
+        provider_map = cls._get_provider_map_for_build(build_context)
+        if provider_map.default_providers is None:
+            provider_map.default_providers = cls._get_default_providers()
+        return cls._get_value_for_type(field_meta, provider_map.default_providers, None, build_context)
+
+    @classmethod
+    def _get_default_providers(cls) -> dict[Any, Callable[[], Any]]:
+        """Get the most specific provider of each type that isn't a ``FieldProvider``.
+
+        A ``FieldProvider`` replaces the provider before it in the map, so look at the map of each parent class too.
+        """
+        default_providers = {**cls._get_built_in_providers()}
+        for parent in reversed(cls.__mro__):
+            if get_provider_map := parent.__dict__.get("get_provider_map"):
+                provider_map = get_provider_map.__get__(None, cls)()
+                default_providers.update(
+                    {type_: value for type_, value in provider_map.items() if not isinstance(value, FieldProvider)}
+                )
+        return default_providers
 
     @classmethod
     def _infer_model_type(cls) -> type[T] | None:
@@ -551,6 +580,10 @@ class BaseFactory(ABC, Generic[T]):
         :returns: a dictionary mapping types to callables.
 
         """
+        return {**cls._get_built_in_providers(), **(cls._providers or {}), **(cls._extra_providers or {})}
+
+    @classmethod
+    def _get_built_in_providers(cls) -> dict[Any, Callable[[], Any]]:
         # Only the factory's own class, as each provider uses the faker and random of the class it was created for.
         if "_built_in_providers" not in cls.__dict__:
             cls._built_in_providers = cls._create_built_in_providers()
@@ -559,8 +592,6 @@ class BaseFactory(ABC, Generic[T]):
             # Not reused, as freezegun replaces these two types in this module while time is frozen.
             datetime: lambda: cls.__faker__.date_time_between(),
             date: lambda: cls.__faker__.date_this_decade(),
-            **(cls._providers or {}),
-            **(cls._extra_providers or {}),
         }
 
     @classmethod
@@ -752,7 +783,7 @@ class BaseFactory(ABC, Generic[T]):
         raise ParameterException(msg)
 
     @classmethod
-    def get_field_value(  # noqa: C901, PLR0911, PLR0912
+    def get_field_value(  # noqa: PLR0911
         cls,
         field_meta: FieldMeta,
         field_build_parameters: Any | None = None,
@@ -796,8 +827,23 @@ class BaseFactory(ABC, Generic[T]):
 
             return cls.get_field_value(cls.__random__.choice(children), field_build_parameters, build_context)
 
+        provider_map = cls._get_provider_map_for_build(build_context)
+        if provider_map.has_field_providers and (provider := cls._get_field_provider(field_meta, provider_map)):
+            return provider._fn(ProviderInfo(field_meta, cls, build_context))
+
+        return cls._get_value_for_type(field_meta, provider_map, field_build_parameters, build_context)
+
+    @classmethod
+    def _get_value_for_type(  # noqa: C901, PLR0911, PLR0912
+        cls,
+        field_meta: FieldMeta,
+        provider_map: Mapping[Any, Callable[[], Any]],
+        field_build_parameters: Any | None,
+        build_context: BuildContext,
+    ) -> Any:
+        """Create a value for a type that isn't a union, with the provider that the map has for it, if any."""
         # Only for a `FieldMeta` created without `from_type`, which has no children to choose from. Not needed in v4.
-        unwrapped_annotation = unwrap_annotation(field_type)
+        unwrapped_annotation = unwrap_annotation(field_meta.type)
 
         if is_literal(annotation=unwrapped_annotation) and (literal_args := get_args(unwrapped_annotation)):
             return cls.__random__.choice(literal_args)
@@ -813,7 +859,6 @@ class BaseFactory(ABC, Generic[T]):
                 build_context=build_context,
             )
 
-        provider_map = cls._get_provider_map_for_build(build_context)
         if provider := (provider_map.get(field_meta.annotation) or provider_map.get(unwrapped_annotation)):
             return provider()
 
@@ -902,6 +947,7 @@ class BaseFactory(ABC, Generic[T]):
             return
 
         field_meta = cls._resolve_field_meta(field_meta)
+        build_context = cls._get_build_context(build_context)
         members = cls._get_union_members_to_cover(field_meta)
         if members is not None:
             for member in members:
@@ -909,6 +955,11 @@ class BaseFactory(ABC, Generic[T]):
                     yield None
                 else:
                     yield from cls.get_field_value_coverage(member, field_build_parameters, build_context)
+            return
+
+        provider_map = cls._get_provider_map_for_build(build_context)
+        if provider_map.has_field_providers and (field_provider := cls._get_field_provider(field_meta, provider_map)):
+            yield CoverageContainerCallable(field_provider._fn, ProviderInfo(field_meta, cls, build_context))
             return
 
         for unwrapped_annotation in flatten_annotation(field_meta.annotation):
@@ -928,10 +979,7 @@ class BaseFactory(ABC, Generic[T]):
                     field_meta=field_meta,
                 )
 
-            elif provider := (
-                (provider_map := cls._get_provider_map_for_build(build_context)).get(field_meta.annotation)
-                or provider_map.get(unwrapped_annotation)
-            ):
+            elif provider := (provider_map.get(field_meta.annotation) or provider_map.get(unwrapped_annotation)):
                 yield CoverageContainerCallable(provider)
 
             elif BaseFactory.is_factory_type(annotation=unwrapped_annotation):

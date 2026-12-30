@@ -15,5 +15,6 @@ This section contains sections for API reference documentation for the ``polyfac
     fields
     decorators
     persistence
+    providers
     pytest_plugin
     value_generators/index
