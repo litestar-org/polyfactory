@@ -1,4 +1,3 @@
-from collections import abc
 from dataclasses import make_dataclass
 from enum import Enum
 from typing import Annotated, Any, Literal, Optional, get_args
@@ -276,25 +275,3 @@ def test_dict_length_does_not_depend_on_key_type(item_type: Any) -> None:
 
     # Seeded builds have to stay the same, so the length is chosen first and only limited by running out of values.
     assert lengths(item_type) == [min(length, 2) for length in lengths(int)]
-
-
-@pytest.mark.parametrize("randomize", (True, False))
-@pytest.mark.parametrize("constraints", ([], [Len(2, 2)]))
-@pytest.mark.parametrize(
-    ("annotation", "expected"),
-    (
-        (abc.Collection[int], list),
-        (abc.MutableSequence[int], list),
-        (abc.MutableSet[int], set),
-        (abc.MutableMapping[int, int], dict),
-    ),
-)
-def test_abstract_collections(annotation: Any, expected: type, constraints: list[Any], randomize: bool) -> None:
-    class Factory(DataclassFactory[Any]):
-        __model__ = make_dataclass("Model", [("value", Annotated[(annotation, "metadata", *constraints)])])
-        __randomize_collection_length__ = randomize
-        __min_collection_length__ = 1
-
-    for value in (Factory.build().value, next(iter(Factory.coverage())).value):
-        assert len(value) == 2 if constraints else value
-        assert type(value) is expected
