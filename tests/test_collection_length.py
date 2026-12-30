@@ -1,3 +1,4 @@
+from dataclasses import make_dataclass
 from enum import Enum
 from typing import Annotated, Any, Literal, Optional, get_args
 
@@ -197,3 +198,80 @@ def test_collection_length_with_enum(type_: type, min_items: int, max_inc: int) 
     result = MyFactory.build()
     assert len(result.animal_collection) >= min(min_items, len(Animal))
     assert len(result.animal_collection) <= max_items
+
+
+class TwoMembers(Enum):
+    A = "a"
+    B = "b"
+
+
+@pytest.mark.parametrize("item_type", (bool, TwoMembers, Literal["a", "b"], Annotated[bool, "metadata"]))
+@pytest.mark.parametrize("collection", ("set", "frozenset", "dict"))
+def test_unique_collection_longer_than_possible_values(item_type: Any, collection: str) -> None:
+    annotation = {"set": set[item_type], "frozenset": frozenset[item_type], "dict": dict[item_type, int]}[collection]
+
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("random", annotation), ("constrained", Annotated[annotation, Len(3, 3)])])
+        __randomize_collection_length__ = True
+        __min_collection_length__ = 3
+        __max_collection_length__ = 3
+
+    result = Factory.build()
+
+    assert len(result.random) == len(result.constrained) == 2
+
+
+def test_optional_unique_items_can_include_none() -> None:
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", set[Optional[bool]])])
+        __randomize_collection_length__ = True
+        __min_collection_length__ = 3
+        __max_collection_length__ = 3
+
+    assert Factory.build().value == {True, False, None}
+
+
+@pytest.mark.parametrize("annotation", (set[int], dict[int, int]))
+def test_unique_collection_with_provider_returning_one_value(annotation: Any) -> None:
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", annotation)])
+        __randomize_collection_length__ = True
+        __min_collection_length__ = 3
+        __max_collection_length__ = 3
+
+        @classmethod
+        def get_provider_map(cls) -> dict[Any, Any]:
+            return {**super().get_provider_map(), int: lambda: 1}
+
+    assert len(Factory.build().value) == 1
+
+
+@pytest.mark.parametrize("annotation", (set[int], dict[int, str]))
+def test_unique_collection_accepts_more_repeats_when_it_has_more_values(annotation: Any) -> None:
+    # 200 different values, then 15,000 repeats before the last one
+    values = iter([*range(200), *([0] * 15_000), 200])
+
+    class Factory(DataclassFactory[Any]):
+        __model__ = make_dataclass("Model", [("value", Annotated[annotation, Len(201, 201)])])
+
+        @classmethod
+        def get_provider_map(cls) -> dict[Any, Any]:
+            return {**super().get_provider_map(), int: lambda: next(values)}
+
+    assert len(Factory.build().value) == 201
+
+
+@pytest.mark.parametrize("item_type", (bool, TwoMembers, Literal["a", "b"], Annotated[bool, "metadata"]))
+def test_dict_length_does_not_depend_on_key_type(item_type: Any) -> None:
+    def lengths(key_type: Any) -> list[int]:
+        class Factory(DataclassFactory[Any]):
+            __model__ = make_dataclass("Model", [("value", Annotated[dict[key_type, int], Len(0, 4)])])
+
+        result = []
+        for seed in range(30):
+            Factory.seed_random(seed)
+            result.append(len(Factory.build().value))
+        return result
+
+    # Seeded builds have to stay the same, so the length is chosen first and only limited by running out of values.
+    assert lengths(item_type) == [min(length, 2) for length in lengths(int)]
