@@ -371,12 +371,12 @@ def test_handle_constrained_decimal_handles_multiple_of_with_ge_and_le(
 
 def test_max_digits_and_decimal_places() -> None:
     class Person(BaseModel):
-        social_score: condecimal(
+        social_score: condecimal(  # type: ignore[valid-type]
             decimal_places=4,
             max_digits=5,
             gt=Decimal("0.0"),
             le=Decimal("9.9999"),
-        )  # type: ignore
+        )
 
     class PersonFactory(ModelFactory):
         __model__ = Person
@@ -409,7 +409,7 @@ def test_handle_decimal_length() -> None:
     assert abs(cast("int", result.as_tuple().exponent)) == 7
 
     # here decimal places determine decimal length
-    max_digits = None  # type: ignore
+    max_digits = None  # type: ignore[assignment]
     decimal_places = 5
 
     result = handle_decimal_length(decimal, decimal_places, max_digits)
@@ -420,7 +420,7 @@ def test_handle_decimal_length() -> None:
 
 def test_zero_to_one_range() -> None:
     class FractionExample(BaseModel):
-        fraction: condecimal(ge=Decimal("0.0"), le=Decimal("1.0"), decimal_places=2, max_digits=3)  # type: ignore
+        fraction: condecimal(ge=Decimal("0.0"), le=Decimal("1.0"), decimal_places=2, max_digits=3)  # type: ignore[valid-type]
 
     class FractionExampleFactory(ModelFactory):
         __model__ = FractionExample

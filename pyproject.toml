@@ -33,7 +33,7 @@ classifiers = [
   "Typing :: Typed",
 ]
 name = "polyfactory"
-version = "3.5.0"
+version = "3.5.1"
 description = "Mock data generation factories"
 readme = "docs/PYPI_README.md"
 license = { text = "MIT" }
@@ -65,6 +65,7 @@ build-backend = "hatchling.build"
 requires = ["hatchling"]
 
 [tool.uv]
+required-version = ">=0.13.4"
 default-groups = ["dev", "lint", "test", "docs", "pydantic"]
 
 [tool.uv.sources]
@@ -110,25 +111,6 @@ dev = [
 ]
 pydantic = ["pydantic[email]>=2.10.4"]
 
-[tool.bumpversion]
-allow_dirty = true
-commit = true
-commit_args = "--no-verify"
-current_version = "3.5.0"
-ignore_missing_files = false
-ignore_missing_version = false
-message = "chore(release): bump to v{new_version}"
-parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"
-regex = false
-replace = "{new_version}"
-search = "{current_version}"
-serialize = ["{major}.{minor}.{patch}"]
-sign_tags = false
-tag = false
-tag_message = "chore(release): v{new_version}"
-tag_name = "v{new_version}"
-pre_commit_hooks = ["uv sync", "git add uv.lock docs/changelog.rst"]
-
 [tool.mypy]
 exclude = "^tools/.*"
 plugins = ["pydantic.mypy"]
@@ -154,6 +136,7 @@ warn_untyped_fields = true
 disallow_any_generics = true
 
 [tool.pyright]
+enableTypeIgnoreComments = false
 include = ["polyfactory", "tests", "examples"]
 exclude = ["tools/**/*.*"]
 
@@ -375,8 +358,8 @@ body = """
     {{ group | upper_first }}
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     {% for commit in commits %}
-        * (`{{ commit.id | default(value='') | truncate(length=7, end='') }} <https://github.com/litestar-org/polyfactory/commit/{{ commit.id }}>`_) {% if commit.breaking %}[**breaking**] {% endif %} - {{ commit.message | upper_first }} {% if commit.github.username %} by `@{{ commit.github.username }} <https://github.com/{{ commit.github.username }}>`_ {%- endif %}\
-          {% if commit.github.pr_number %} in `#{{ commit.github.pr_number }} <https://github.com/litestar-org/polyfactory/pull/{{ commit.github.pr_number }}>`_ {%- endif %}\
+        * (`{{ commit.id | default(value='') | truncate(length=7, end='') }} <https://github.com/litestar-org/polyfactory/commit/{{ commit.id }}>`_) {% if commit.breaking %}[**breaking**] {% endif %} - {{ commit.message | upper_first }} {% if commit.remote.username %} by `@{{ commit.remote.username }} <https://github.com/{{ commit.remote.username }}>`_ {%- endif %}\
+          {% if commit.remote.pr_number %} in `#{{ commit.remote.pr_number }} <https://github.com/litestar-org/polyfactory/pull/{{ commit.remote.pr_number }}>`_ {%- endif %}\
     {% endfor %}
 {% endfor %}\n
 """
@@ -386,15 +369,16 @@ Polyfactory Changelog
 
 [tool.git-cliff.git]
 commit_parsers = [
+  { message = "^[a-z]+(\\(.+\\))?!:", group = "Breaking Changes" },
   { message = "^feat", group = "Features" },
   { message = "^fix", group = "Bug Fixes" },
+  { message = "^docs: add .* as a contributor", skip = true },
   { message = "^doc", group = "Documentation" },
   { message = "^perf", group = "Performance" },
   { message = "^refactor", group = "Refactor" },
   { message = "^style", group = "Styling" },
   { message = "^test", group = "Testing" },
-  { message = "^chore\\(release\\): prepare for", skip = true },
-  { message = "^chore", group = "Miscellaneous Tasks" },
+  { message = "^(build|chore|ci)", skip = true },
   { body = ".*security", group = "Security" },
 ]
 conventional_commits = true

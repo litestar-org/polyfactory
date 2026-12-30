@@ -1,5 +1,5 @@
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, make_dataclass
 from datetime import date
 from decimal import Decimal
 from types import ModuleType
@@ -7,10 +7,13 @@ from typing import Annotated, Any, Callable, NewType, Optional, Union
 
 import pytest
 from annotated_types import Ge, Le
+from typing_extensions import TypeAliasType
 
 from pydantic import (
     VERSION,
     BaseModel,
+    Field,
+    Json,
     PositiveFloat,
     conbytes,
     condate,
@@ -21,6 +24,7 @@ from pydantic import (
     conlist,
     conset,
     constr,
+    create_model,
 )
 
 from polyfactory.factories.dataclass_factory import DataclassFactory
@@ -86,13 +90,13 @@ def test_constrained_new_types() -> None:
     ConMyPositiveFloat = NewType("ConMyPositiveFloat", PositiveFloat)
 
     if VERSION.startswith("1"):
-        ConList = NewType("ConList", conlist(item_type=int, min_items=3))  # type: ignore
-        ConSet = NewType("ConSet", conset(item_type=int, min_items=4))  # type: ignore
-        ConFrozenSet = NewType("ConFrozenSet", confrozenset(item_type=str, min_items=5))  # type: ignore
+        ConList = NewType("ConList", conlist(item_type=int, min_items=3))  # type: ignore[misc]
+        ConSet = NewType("ConSet", conset(item_type=int, min_items=4))  # type: ignore[misc]
+        ConFrozenSet = NewType("ConFrozenSet", confrozenset(item_type=str, min_items=5))  # type: ignore[misc]
     else:
-        ConList = NewType("ConList", conlist(item_type=int, min_length=3))  # type: ignore
-        ConSet = NewType("ConSet", conset(item_type=int, min_length=4))  # type: ignore
-        ConFrozenSet = NewType("ConFrozenSet", confrozenset(item_type=str, min_length=5))  # type: ignore
+        ConList = NewType("ConList", conlist(item_type=int, min_length=3))  # type: ignore[misc, no-redef]
+        ConSet = NewType("ConSet", conset(item_type=int, min_length=4))  # type: ignore[misc, no-redef]
+        ConFrozenSet = NewType("ConFrozenSet", confrozenset(item_type=str, min_length=5))  # type: ignore[misc, no-redef]
 
     class ConstrainedModel(BaseModel):
         conbytes_field: ConBytes
@@ -180,3 +184,59 @@ def test_new_type_keeps_annotated_constraints() -> None:
     for instance in [*factory.batch(50), *factory.coverage()]:
         assert 100 <= instance.value <= 105
         assert instance.maybe is None or 100 <= instance.maybe <= 105
+
+
+class Examples:
+    def __init__(self, *examples: int) -> None:
+        self.examples = list(examples)
+
+
+ExampleId = NewType("ExampleId", Annotated[int, Ge(100), Le(105), Examples(101, 102)])
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    (
+        ExampleId,
+        NewType("Nested", ExampleId),
+        Annotated[ExampleId, "metadata"],
+        TypeAliasType("Alias", ExampleId),
+        NewType("OfAlias", TypeAliasType("Alias", Annotated[ExampleId, "metadata"])),
+    ),
+)
+def test_wrapped_types_keep_annotated_metadata(annotation: Any) -> None:
+    model: Any = make_dataclass("Model", [("value", annotation)])
+
+    factory: type[DataclassFactory[Any]] = DataclassFactory.create_factory(model)
+    assert all(100 <= instance.value <= 105 for instance in factory.batch(20))
+
+    factory = DataclassFactory.create_factory(model, __use_examples__=True)
+    assert {instance.value for instance in factory.batch(20)} == {101, 102}
+    assert [instance.value for instance in factory.coverage()] == [101, 102]
+
+
+def test_outer_constraint_takes_priority() -> None:
+    model: Any = make_dataclass("Model", [("value", Annotated[ExampleId, Le(102)])])
+
+    factory: type[DataclassFactory[Any]] = DataclassFactory.create_factory(model)
+
+    assert {instance.value for instance in factory.batch(50)} == {100, 101, 102}
+
+
+@pytest.mark.skipif(VERSION.startswith("1"), reason="Pydantic v1 does not enforce these constraints")
+@pytest.mark.parametrize(
+    ("annotation", "default", "expected"),
+    (
+        (Annotated[ExampleId, Le(102)], ..., {100, 101, 102}),
+        (ExampleId, Field(le=102), {100, 101, 102}),
+        (Annotated[NewType("OfField", Annotated[int, Field(ge=100, le=105)]), Le(102)], ..., {100, 101, 102}),
+        (Annotated[TypeAliasType("Alias", Annotated[int, Ge(100), Le(105)]), Le(102)], ..., {100, 101, 102}),
+        (NewType("OfJson", Json[ExampleId]), ..., {100, 101, 102, 103, 104, 105}),
+    ),
+)
+def test_pydantic_keeps_wrapped_constraints(annotation: Any, default: Any, expected: set[int]) -> None:
+    model = create_model("Model", value=(annotation, default))
+
+    factory = ModelFactory.create_factory(model)
+
+    assert {factory.build().value for _ in range(100)} == expected  # type: ignore[attr-defined]

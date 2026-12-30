@@ -24,7 +24,7 @@ class Frozendict(dict):
         popitem = _immutable_error
         update = _immutable_error
 
-    def __hash__(self) -> int:  # type: ignore[override]
+    def __hash__(self) -> int:  # type: ignore[override]  # pyright: ignore[reportIncompatibleVariableOverride]
         return hash(tuple(self.items()))
 
 

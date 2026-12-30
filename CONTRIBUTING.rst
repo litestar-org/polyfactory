@@ -76,13 +76,13 @@ restructure the docs etc., but make sure to follow these guidelines:
 Creating a new release
 ----------------------
 
-1. Run `make release` to bump version and commit.
-    .. note:: The version should follow `semantic versioning <https://semver.org/>`_ and `PEP 440 <https://www.python.org/dev/peps/pep-0440/>`_.
-2. Push and create PR.
-3. In GitHub go to the `releases tab <https://github.com/litestar-org/polyfactory/releases>`_
-4. Pick "`Draft a new release <https://github.com/litestar-org/polyfactory/releases/new>`_"
-5. Give it a title and a tag, both ``vX.X.X``
-6. Fill in the release description. You can let GitHub do it for you and then edit as needed.
-7. Publish the release.
-8. Go to `Actions <https://github.com/litestar-org/polyfactory/actions>`_ and approve the workflow
-9. Check that the workflow runs successfully
+1. On an up-to-date ``main``, run ``make release``. It works out the next version, updates it and the changelog on a
+   new branch and opens a pull request.
+
+   .. note:: The version should follow `semantic versioning <https://semver.org/>`_ and `PEP 440 <https://www.python.org/dev/peps/pep-0440/>`_.
+2. Review and merge the pull request.
+3. Run ``make release-draft`` to create a draft release on GitHub.
+4. Open the draft from the `releases tab <https://github.com/litestar-org/polyfactory/releases>`_, edit the description as
+   needed and publish it. This creates the tag.
+5. Go to `Actions <https://github.com/litestar-org/polyfactory/actions>`_ and approve the workflow
+6. Check that the workflow runs successfully

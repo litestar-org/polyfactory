@@ -6,12 +6,23 @@ from typing import TYPE_CHECKING, Any, Callable, Literal, TypeVar
 from polyfactory.exceptions import ParameterException
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Collection, Iterator, Mapping
 
     from polyfactory.factories.base import BaseFactory, BuildContext
     from polyfactory.field_meta import FieldMeta
 
 T = TypeVar("T", list, set, frozenset)
+
+
+def _until_full(collection: Collection[Any], length: int) -> Iterator[int]:
+    """Yield the current length of a collection until it is full, or until giving up because there aren't enough unique values.
+
+    100 attempts for each item are plenty to find every value, unless some are very rare.
+    """
+    for _ in range(length * 100):
+        if len(collection) >= length:
+            return
+        yield len(collection)
 
 
 def handle_constrained_collection(  # noqa: C901
@@ -32,7 +43,7 @@ def handle_constrained_collection(  # noqa: C901
     :param field_meta: A field meta instance.
     :param item_type: Type of the collection items.
     :param max_items: Maximal number of items.
-    :param min_items: Minimal number of items.
+    :param min_items: Minimal number of items. There can be fewer if there aren't enough unique values.
     :param unique_items: Whether the items should be unique.
     :param field_build_parameters: Any build parameters passed to the factory as kwarg values.
     :param build_context: BuildContext data for current build.
@@ -64,7 +75,7 @@ def handle_constrained_collection(  # noqa: C901
 
     try:
         length = factory.__random__.randint(min_items, max_items)
-        while (i := len(collection)) < length:
+        for i in _until_full(collection, length):
             if field_build_parameters and len(field_build_parameters) > i:
                 build_params = field_build_parameters[i]
             else:
@@ -99,7 +110,7 @@ def handle_constrained_mapping(
     :param factory: A factory.
     :param field_meta: A field meta instance.
     :param max_items: Maximal number of items.
-    :param min_items: Minimal number of items.
+    :param min_items: Minimal number of items. There can be fewer if there aren't enough unique values.
     :param field_build_parameters: Any build parameters passed to the factory as kwarg values.
     :param build_context: BuildContext data for current build.
 
@@ -125,7 +136,7 @@ def handle_constrained_mapping(
     children = field_meta.children
     key_field_meta = children[0]
     value_field_meta = children[1]
-    while len(collection) < length:
+    for _ in _until_full(collection, length):
         key = factory.get_field_value(
             key_field_meta, field_build_parameters=field_build_parameters, build_context=build_context
         )

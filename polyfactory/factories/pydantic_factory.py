@@ -15,9 +15,9 @@ from typing_extensions import Literal, get_args
 from polyfactory.exceptions import ConfigurationException, MissingDependencyException
 from polyfactory.factories.base import BaseFactory, BuildContext
 from polyfactory.factories.base import BuildContext as BaseBuildContext
-from polyfactory.field_meta import Constraints, FieldMeta, Null
-from polyfactory.utils.helpers import unwrap_new_type, unwrap_optional
-from polyfactory.utils.normalize_type import normalize_type
+from polyfactory.field_meta import _CHILDREN_INFO, Constraints, FieldMeta, Null
+from polyfactory.utils.deprecation import check_for_deprecated_parameters
+from polyfactory.utils.helpers import unwrap_new_type, unwrap_optional, unwrap_to_type
 from polyfactory.utils.predicates import is_annotated, is_optional, is_safe_subclass
 from polyfactory.utils.types import NoneType
 from polyfactory.value_generators.primitives import create_random_bytes
@@ -132,15 +132,18 @@ class PydanticFieldMeta(FieldMeta):
         examples: list[Any] | None = None,
         required: bool = True,
     ) -> None:
+        check_for_deprecated_parameters(
+            "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
+        )
         super().__init__(
             name=name,
             annotation=annotation,
             default=default,
-            children=children,
             constraints=constraints,
             examples=examples,
             required=required,
         )
+        self._children = children
 
     @classmethod
     def from_field_info(
@@ -157,12 +160,6 @@ class PydanticFieldMeta(FieldMeta):
 
         :returns: A PydanticFieldMeta instance.
         """
-        field_info = FieldInfo.merge_field_infos(
-            field_info,
-            FieldInfo.from_annotation(normalize_type(field_info.annotation)),
-            alias=field_info.alias,
-        )
-
         if callable(field_info.default_factory):
             default_value = field_info.default_factory
         else:
@@ -173,8 +170,9 @@ class PydanticFieldMeta(FieldMeta):
 
         constraints: PydanticConstraints
         metadata, is_json = [], False
-        for m in field_info.metadata:
-            if not is_json and isinstance(m, Json):  # type: ignore[misc]
+        # Pydantic only collects the outer metadata. It comes last, so that it takes priority.
+        for m in (*cls.get_constraints_metadata(field_info.annotation), *field_info.metadata):
+            if not is_json and isinstance(m, Json):  # type: ignore[misc]  # pyright: ignore[reportArgumentType]
                 is_json = True
             elif m is not None:
                 metadata.append(m)
@@ -286,8 +284,9 @@ class PydanticFieldMeta(FieldMeta):
         children: list[FieldMeta] = []
 
         # Refer #412.
-        args = get_args(model_field.annotation)
-        if is_optional(model_field.annotation) and len(args) == 2:  # noqa: PLR2004
+        field_type = unwrap_to_type(model_field.annotation)
+        args = get_args(field_type)
+        if is_optional(field_type) and len(args) == 2:  # noqa: PLR2004
             child_annotation = args[0] if args[0] is not NoneType else args[1]
             # A union's children carry its constraints.
             child_constraints = {key: value for key, value in constraints.items() if value is not None}
@@ -312,15 +311,16 @@ class PydanticFieldMeta(FieldMeta):
 
         examples = None
 
-        return PydanticFieldMeta(
+        field = PydanticFieldMeta(
             name=name,
             annotation=annotation,  # pyright: ignore[reportArgumentType]
-            children=children or None,
             default=default_value,
             constraints=cast("PydanticConstraints", {k: v for k, v in constraints.items() if v is not None}) or None,
             examples=examples,
             required=required,
         )
+        field._children = children or None
+        return field
 
     if not _IS_PYDANTIC_V1:
 
@@ -416,7 +416,7 @@ class ModelFactory(BaseFactory[T], Generic[T]):
                 cls._fields_metadata = [
                     PydanticFieldMeta.from_model_field(
                         field,
-                        use_alias=not cls.__model__.__config__.allow_population_by_field_name,  # type: ignore[attr-defined]
+                        use_alias=not cls.__model__.__config__.allow_population_by_field_name,  # type: ignore[attr-defined]  # pyright: ignore[reportAttributeAccessIssue]
                     )
                     for field in cls.__model__.__fields__.values()
                 ]
@@ -446,11 +446,16 @@ class ModelFactory(BaseFactory[T], Generic[T]):
     ) -> Any:
         constraints = cast("PydanticConstraints", field_meta.constraints)
 
-        if constraints.pop("json", None):
-            value = cls.get_field_value(
-                field_meta, field_build_parameters=field_build_parameters, build_context=build_context
+        if constraints.get("json"):
+            parsed_field_meta = PydanticFieldMeta.from_type(
+                annotation,
+                name=field_meta.name,
+                constraints=cast("Constraints", {key: value for key, value in constraints.items() if key != "json"}),
             )
-            return to_json(value)  # pyright: ignore[reportPossiblyUnboundVariable]
+            value = cls.get_field_value(
+                parsed_field_meta, field_build_parameters=field_build_parameters, build_context=build_context
+            )
+            return value if value is Null else to_json(value)  # pyright: ignore[reportPossiblyUnboundVariable]
 
         return super().get_constrained_field_value(
             annotation, field_meta, field_build_parameters=field_build_parameters, build_context=build_context

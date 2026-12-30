@@ -3,11 +3,12 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import is_dataclass
-from typing import Any
+from typing import Annotated, Any
 
 from typing_extensions import get_args, get_origin
 
 from polyfactory.constants import TYPE_MAPPING
+from polyfactory.utils.normalize_type import normalize_type
 from polyfactory.utils.predicates import (
     is_annotated,
     is_new_type,
@@ -65,6 +66,27 @@ def unwrap_annotation(annotation: Any) -> Any:
     return annotation
 
 
+def unwrap_to_type(annotation: Any) -> Any:
+    """Look through NewTypes, ``Annotated`` and type aliases. Unlike ``unwrap_annotation``, this keeps ``Optional``.
+
+    :param annotation: A type annotation.
+
+    :returns: The type it stands for.
+    """
+    # A shortcut for classes, as most fields are.
+    while not isinstance(annotation, type):
+        origin = get_origin(annotation)
+        if origin is Annotated:
+            annotation = get_args(annotation)[0]
+        elif is_type_alias(origin) or is_type_alias(annotation):
+            annotation = normalize_type(annotation)
+        elif is_new_type(annotation):
+            annotation = unwrap_new_type(annotation)
+        else:
+            break
+    return annotation
+
+
 def flatten_annotation(annotation: Any) -> list[Any]:
     """Flattens an annotation into an array of possible types. For example:
 
@@ -72,24 +94,19 @@ def flatten_annotation(annotation: Any) -> list[Any]:
     * Optional[str] → [str, None]
     * Union[str, Optional[int]] → [str, int, None]
     * NewType('UserId', int) → [int]
+    * TypeAliasType('Alias', int) → [int]
 
     :param annotation: A type annotation.
 
     :returns: The flattened annotations.
     """
+    annotation = unwrap_to_type(annotation)
+    if not is_union(annotation):
+        return [annotation]
+
     flat = []
-    if is_new_type(annotation):
-        flat.extend(flatten_annotation(unwrap_new_type(annotation)))
-    elif is_optional(annotation):
-        for a in get_args(annotation):
-            flat.extend(flatten_annotation(a))
-    elif is_annotated(annotation):
-        flat.extend(flatten_annotation(get_args(annotation)[0]))
-    elif is_union(annotation):
-        for a in get_args(annotation):
-            flat.extend(flatten_annotation(a))
-    else:
-        flat.append(annotation)
+    for arg in get_args(annotation):
+        flat.extend(flatten_annotation(arg))
 
     return flat
 
@@ -147,14 +164,20 @@ def normalize_annotation(annotation: Any) -> Any:
 
 
 def get_annotation_metadata(annotation: Any) -> Sequence[Any]:
-    """Get the metadata in the annotation.
+    """Get the metadata in the annotation, including any inside NewTypes and type aliases.
 
     :param annotation: A type annotation.
 
-    :returns: The metadata.
+    :returns: The metadata. The outermost comes last, so that it takes priority.
     """
+    if is_annotated(annotation):
+        inner, *metadata = get_args(annotation)
+        return [*get_annotation_metadata(inner), *metadata]
 
-    return get_args(annotation)[1:]
+    if is_new_type(annotation) or is_type_alias(annotation) or is_type_alias(get_origin(annotation)):
+        return get_annotation_metadata(normalize_type(unwrap_new_type(annotation)))
+
+    return []
 
 
 def get_collection_type(annotation: Any) -> type[list | tuple | set | frozenset | dict | deque]:  # noqa: PLR0911

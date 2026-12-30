@@ -3,9 +3,9 @@ import sys
 import textwrap
 from collections.abc import Iterable
 from dataclasses import dataclass as vanilla_dataclass
-from dataclasses import field
+from dataclasses import field, make_dataclass
 from types import ModuleType
-from typing import Any, Callable, Optional, TypeVar, Union
+from typing import Annotated, Any, Callable, NewType, Optional, TypeVar, Union
 from unittest.mock import ANY
 
 import pytest
@@ -191,7 +191,7 @@ class example:
     example: type = module.example
     assert example.__annotations__ == {"foo": "str"}
 
-    class MyFactory(DataclassFactory[example]):  # type:ignore[valid-type]
+    class MyFactory(DataclassFactory[example]):  # type: ignore[valid-type]
         __model__ = example
 
     assert MyFactory.process_kwargs() == {"foo": ANY}
@@ -219,7 +219,7 @@ class Bar:
 
     Foo: type = module.Foo
 
-    class FooFactory(DataclassFactory[Foo]):  # type:ignore[valid-type]
+    class FooFactory(DataclassFactory[Foo]):  # type: ignore[valid-type]
         __model__ = Foo
 
     foo = FooFactory.build()
@@ -374,3 +374,17 @@ def test_pep695_dict_union_types(create_module: Callable[[str], ModuleType]) -> 
         """)
     )
     DataclassFactory.create_factory(module.Foo).build()
+
+
+@pytest.mark.parametrize(
+    "wrap", [lambda items: NewType("Items", items), lambda items: Annotated[Optional[items], "note"]]
+)
+def test_wrapped_list_of_models(wrap: Callable[[Any], Any]) -> None:
+    @vanilla_dataclass
+    class Item:
+        value: int
+
+    factory: Any = DataclassFactory.create_factory(make_dataclass("Model", [("items", wrap(list[Item]))]))
+    factory.__allow_none_optionals__ = False
+
+    assert [type(item) for item in factory.build().items] == [Item]

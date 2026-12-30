@@ -22,15 +22,15 @@ try:
 
     from polyfactory.factories.odmantic_odm_factory import OdmanticModelFactory
 except ImportError:
-    Model, OdmanticModelFactory = None, None  # type: ignore
+    Model, OdmanticModelFactory = None, None  # type: ignore[assignment, misc]
 
 try:
     from beanie import Document
 
     from polyfactory.factories.beanie_odm_factory import BeanieDocumentFactory
 except ImportError:
-    BeanieDocumentFactory = None  # type: ignore
-    Document = None  # type: ignore
+    BeanieDocumentFactory = None  # type: ignore[assignment, misc]
+    Document = None  # type: ignore[assignment, misc]
 
 
 @define
@@ -73,7 +73,7 @@ class TypedDictBase(TypedDict):
     ],
 )
 def test_modeL_inference_ok(base_factory: type[BaseFactory], generic_arg: type[Any]) -> None:
-    class Foo(base_factory[generic_arg]):  # type: ignore
+    class Foo(base_factory[generic_arg]):  # type: ignore[misc, valid-type]
         ...
 
     assert getattr(Foo, "__model__") is generic_arg
@@ -81,7 +81,7 @@ def test_modeL_inference_ok(base_factory: type[BaseFactory], generic_arg: type[A
 
 @pytest.mark.skipif(Model is None, reason="Odmantic import error")
 def test_odmantic_model_inference_ok() -> None:
-    class OdmanticModelBase(Model):  # type: ignore
+    class OdmanticModelBase(Model):  # type: ignore[metaclass]
         name: str
 
     class Foo(OdmanticModelFactory[OdmanticModelBase]): ...
@@ -112,7 +112,7 @@ def test_beanie_model_inference_ok() -> None:
 def test_model_without_generic_type_inference_error(base_factory: type[BaseFactory]) -> None:
     with pytest.raises(ConfigurationException):
 
-        class Foo(base_factory):  # type: ignore
+        class Foo(base_factory):  # type: ignore[misc, valid-type]
             ...
 
 
@@ -129,7 +129,7 @@ def test_model_without_generic_type_inference_error(base_factory: type[BaseFacto
 def test_model_type_error(base_factory: type[BaseFactory]) -> None:
     with pytest.raises(ConfigurationException):
 
-        class Foo(base_factory[int]):  # type: ignore
+        class Foo(base_factory[int]):  # type: ignore[misc, valid-type]
             ...
 
 
@@ -142,7 +142,7 @@ def test_model_multiple_inheritance_cannot_infer_error() -> None:
 
     with pytest.raises(ConfigurationException):
 
-        class Foo(ModelFactory[PFoo], TypedDictFactory[TDFoo]):  # type: ignore
+        class Foo(ModelFactory[PFoo], TypedDictFactory[TDFoo]):  # type: ignore[misc]
             ...
 
 

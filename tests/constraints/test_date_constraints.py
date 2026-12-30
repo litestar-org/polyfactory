@@ -32,7 +32,7 @@ def test_handle_constrained_date(
             kwargs[end] = end_date
 
         class MyModel(BaseModel):
-            value: condate(**kwargs)  # type: ignore
+            value: condate(**kwargs)  # type: ignore[valid-type]
 
         class MyFactory(ModelFactory):
             __model__ = MyModel

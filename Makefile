@@ -54,8 +54,12 @@ lock:                                             ## Rebuild lockfiles from scra
 	@uv lock
 
 .PHONY: release
-release:
+release: 											## Update the version and changelog, and open the release pull request
 	./tools/prepare-release.sh
+
+.PHONY: release-draft
+release-draft: 									## Create the draft GitHub release once the release pull request is merged
+	./tools/draft-release.sh
 
 # =============================================================================
 # Tests, Linting, Coverage
