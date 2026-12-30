@@ -5,7 +5,7 @@ import textwrap
 from collections.abc import Iterable
 from dataclasses import dataclass, field, make_dataclass
 from types import ModuleType
-from typing import Any, Callable, Literal, TypeVar, Union
+from typing import Annotated, Any, Callable, Literal, NewType, TypeVar, Union
 
 import pytest
 
@@ -169,6 +169,39 @@ def test_recursive_model_with_forward_ref() -> None:
 
     assert _get_types(result.json_value for result in results) == valid_types
     assert _get_types(result.json_value for result in factory.coverage()) == valid_types
+
+
+@dataclass
+class NodeWithMetadata:
+    list_child: list[Annotated[NodeWithMetadata, "metadata"]]
+    tuple_child: tuple[Annotated[NodeWithMetadata, "metadata"], ...]
+    set_child: set[Annotated[NodeWithMetadata, "metadata"]]
+    dict_child: dict[str, Annotated[NodeWithMetadata, "metadata"]]
+    new_type_child: list[NewTypeWithMetadata]
+
+
+NewTypeWithMetadata = NewType("NewTypeWithMetadata", Annotated[NodeWithMetadata, "metadata"])
+
+
+class PydanticNodeWithMetadata(BaseModel):
+    tuple_child: tuple[Annotated[PydanticNodeWithMetadata, "metadata"], ...]
+    dict_child: dict[str, Annotated[PydanticNodeWithMetadata, "metadata"]]
+
+
+def test_recursive_model_with_metadata() -> None:
+    factory = DataclassFactory.create_factory(NodeWithMetadata)
+    expected = NodeWithMetadata([], (), set(), {}, [])
+
+    assert factory.build() == expected
+    assert list(factory.coverage()) == [expected]
+
+
+def test_recursive_pydantic_model_with_metadata() -> None:
+    factory = ModelFactory.create_factory(PydanticNodeWithMetadata)
+    expected = PydanticNodeWithMetadata(tuple_child=(), dict_child={})
+
+    assert factory.build() == expected
+    assert list(factory.coverage()) == [expected]
 
 
 RECURSIVE_ALIASES = textwrap.dedent(
