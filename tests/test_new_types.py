@@ -180,3 +180,20 @@ def test_new_type_keeps_annotated_constraints() -> None:
     for instance in [*factory.batch(50), *factory.coverage()]:
         assert 100 <= instance.value <= 105
         assert instance.maybe is None or 100 <= instance.maybe <= 105
+
+
+def test_new_type_keeps_annotated_examples() -> None:
+    class Examples:
+        def __init__(self, *examples: str) -> None:
+            self.examples = list(examples)
+
+    Currency = NewType("Currency", Annotated[str, Examples("USD", "EUR")])
+
+    @dataclass
+    class Model:
+        value: Currency
+
+    factory = DataclassFactory.create_factory(Model, __use_examples__=True)
+
+    assert {instance.value for instance in factory.batch(20)} == {"USD", "EUR"}
+    assert [instance.value for instance in factory.coverage()] == ["USD", "EUR"]

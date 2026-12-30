@@ -187,15 +187,13 @@ class FieldMeta:
 
         annotation = normalize_type(annotation)
         annotated = is_annotated(annotation)
-        if constraints is None and annotated:
-            metadata = cls.get_constraints_metadata(annotation)
-            constraints = cls.parse_constraints(metadata)
-        elif constraints is None and is_new_type(annotation) and is_annotated(supertype := unwrap_new_type(annotation)):
-            # A NewType keeps the constraints of the annotated type it wraps.
-            constraints = cls.parse_constraints(cls.get_constraints_metadata(supertype))
-
-        if examples is None and annotated:
-            examples = cls.parse_examples(get_annotation_metadata(annotation))
+        # A NewType keeps the constraints and examples of the annotated type it wraps.
+        source = unwrap_new_type(annotation) if is_new_type(annotation) else annotation
+        if is_annotated(source):
+            if constraints is None:
+                constraints = cls.parse_constraints(cls.get_constraints_metadata(source))
+            if examples is None:
+                examples = cls.parse_examples(get_annotation_metadata(source))
 
         # annotations can take many forms: Optional, an Annotated type, or anything with __args__
         # in order to normalize the annotation, we need to unwrap the annotation.
