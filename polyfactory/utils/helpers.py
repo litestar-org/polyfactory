@@ -180,6 +180,17 @@ def get_annotation_metadata(annotation: Any) -> Sequence[Any]:
     return []
 
 
+def get_for_type(mapping: Mapping[Any, Any], annotation: Any, default: Any = None) -> Any:
+    """Get the value for an annotation, or the default if it can't be hashed, e.g. ``Annotated[int, {"gt": 1}]``.
+
+    ``isinstance(annotation, Hashable)`` doesn't tell, as it is true even if the metadata can't be hashed.
+    """
+    try:
+        return mapping.get(annotation, default)
+    except TypeError:
+        return default
+
+
 def get_collection_type(annotation: Any) -> type[list | tuple | set | frozenset | dict | deque]:  # noqa: PLR0911
     """Get the collection type from the annotation.
 

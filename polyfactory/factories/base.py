@@ -53,6 +53,7 @@ from polyfactory.field_meta import Null
 from polyfactory.fields import Ignore, PostGenerated, Require, Use
 from polyfactory.utils.helpers import (
     flatten_annotation,
+    get_for_type,
     unwrap_annotation,
     unwrap_args,
     unwrap_optional,
@@ -93,7 +94,8 @@ F = TypeVar("F", bound="BaseFactory[Any]")
 
 
 class BuildContext(TypedDict):
-    seen_models: set[type]
+    # A list, as looking up an annotation in a set fails if its metadata can't be hashed.
+    seen_models: list[type]
     # Each factory's ``get_provider_map()``, built once per build rather than once per field.
     provider_maps: dict[type, dict[Any, Callable[[], Any]]]
 
@@ -262,7 +264,7 @@ class BaseFactory(ABC, Generic[T]):
         :returns: BuildContext
         """
         if build_context is None:
-            return {"seen_models": set(), "provider_maps": {}}
+            return {"seen_models": [], "provider_maps": {}}
 
         # `provider_maps` is shared, not copied, so the whole build uses one cache.
         return {
@@ -442,7 +444,7 @@ class BaseFactory(ABC, Generic[T]):
 
         """
         _build_context = cls._get_build_context(kwargs.pop("_build_context", None))
-        _build_context["seen_models"].add(cls.__model__)
+        _build_context["seen_models"].append(cls.__model__)
 
         result: dict[str, Any] = {**kwargs}
         generate_post: dict[str, PostGenerated] = {}
@@ -802,7 +804,9 @@ class BaseFactory(ABC, Generic[T]):
             )
 
         provider_map = cls._get_provider_map_for_build(build_context)
-        if provider := (provider_map.get(field_meta.annotation) or provider_map.get(unwrapped_annotation)):
+        if provider := (
+            get_for_type(provider_map, field_meta.annotation) or get_for_type(provider_map, unwrapped_annotation)
+        ):
             return provider()
 
         if BaseFactory.is_factory_type(annotation=unwrapped_annotation):
@@ -917,8 +921,8 @@ class BaseFactory(ABC, Generic[T]):
                 )
 
             elif provider := (
-                (provider_map := cls._get_provider_map_for_build(build_context)).get(field_meta.annotation)
-                or provider_map.get(unwrapped_annotation)
+                get_for_type(provider_map := cls._get_provider_map_for_build(build_context), field_meta.annotation)
+                or get_for_type(provider_map, unwrapped_annotation)
             ):
                 yield CoverageContainerCallable(provider)
 

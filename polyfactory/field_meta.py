@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Hashable, Mapping
+from collections.abc import Mapping
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 
@@ -10,6 +10,7 @@ from polyfactory.constants import TYPE_MAPPING
 from polyfactory.utils.deprecation import check_for_deprecated_parameters
 from polyfactory.utils.helpers import (
     get_annotation_metadata,
+    get_for_type,
     is_dataclass_instance,
     unwrap_annotated,
     unwrap_new_type,
@@ -153,10 +154,7 @@ class FieldMeta:
 
         :returns: a tuple of types.
         """
-        return tuple(
-            TYPE_MAPPING.get(arg, arg) if isinstance(arg, Hashable) else arg  # type: ignore[call-overload]
-            for arg in get_args(self.type)
-        )
+        return tuple(get_for_type(TYPE_MAPPING, arg, arg) for arg in get_args(self.type))
 
     @classmethod
     def from_type(
