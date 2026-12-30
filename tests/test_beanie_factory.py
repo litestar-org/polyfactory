@@ -17,7 +17,7 @@ def mongo_connection() -> AsyncMongoMockClient:
 class MyDocument(Document):
     id: PydanticObjectId
     name: str
-    index: Indexed(str, pymongo.DESCENDING)  # type: ignore
+    index: Indexed(str, pymongo.DESCENDING)  # type: ignore[valid-type]
     siblings: list[PydanticObjectId]
 
 

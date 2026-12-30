@@ -35,7 +35,7 @@ class DataclassFactory(BaseFactory[T], Generic[T]):
 
         model_type_hints = get_type_hints(cls.__model__, include_extras=True)
 
-        for field in fields(cls.__model__):  # type: ignore[arg-type]
+        for field in fields(cls.__model__):  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
             if not field.init:
                 continue
 

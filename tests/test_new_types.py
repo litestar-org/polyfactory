@@ -90,13 +90,13 @@ def test_constrained_new_types() -> None:
     ConMyPositiveFloat = NewType("ConMyPositiveFloat", PositiveFloat)
 
     if VERSION.startswith("1"):
-        ConList = NewType("ConList", conlist(item_type=int, min_items=3))  # type: ignore
-        ConSet = NewType("ConSet", conset(item_type=int, min_items=4))  # type: ignore
-        ConFrozenSet = NewType("ConFrozenSet", confrozenset(item_type=str, min_items=5))  # type: ignore
+        ConList = NewType("ConList", conlist(item_type=int, min_items=3))  # type: ignore[misc]
+        ConSet = NewType("ConSet", conset(item_type=int, min_items=4))  # type: ignore[misc]
+        ConFrozenSet = NewType("ConFrozenSet", confrozenset(item_type=str, min_items=5))  # type: ignore[misc]
     else:
-        ConList = NewType("ConList", conlist(item_type=int, min_length=3))  # type: ignore
-        ConSet = NewType("ConSet", conset(item_type=int, min_length=4))  # type: ignore
-        ConFrozenSet = NewType("ConFrozenSet", confrozenset(item_type=str, min_length=5))  # type: ignore
+        ConList = NewType("ConList", conlist(item_type=int, min_length=3))  # type: ignore[misc, no-redef]
+        ConSet = NewType("ConSet", conset(item_type=int, min_length=4))  # type: ignore[misc, no-redef]
+        ConFrozenSet = NewType("ConFrozenSet", confrozenset(item_type=str, min_length=5))  # type: ignore[misc, no-redef]
 
     class ConstrainedModel(BaseModel):
         conbytes_field: ConBytes

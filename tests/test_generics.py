@@ -14,7 +14,7 @@ Inner = TypeVar("Inner")
 APIResponseData = TypeVar("APIResponseData")
 
 
-class Attributes(GenericModel, Generic[Inner]):  # type: ignore
+class Attributes(GenericModel, Generic[Inner]):  # type: ignore[misc]
     attributes: Inner
 
 
@@ -47,7 +47,7 @@ class ThreeResponse(BaseModel):
     three: Attributes[ThreeInner]
 
 
-class APIResponse(GenericModel, Generic[APIResponseData]):  # type: ignore
+class APIResponse(GenericModel, Generic[APIResponseData]):  # type: ignore[misc]
     data: list[APIResponseData]
 
 

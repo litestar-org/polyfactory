@@ -191,7 +191,7 @@ class example:
     example: type = module.example
     assert example.__annotations__ == {"foo": "str"}
 
-    class MyFactory(DataclassFactory[example]):  # type:ignore[valid-type]
+    class MyFactory(DataclassFactory[example]):  # type: ignore[valid-type]
         __model__ = example
 
     assert MyFactory.process_kwargs() == {"foo": ANY}
@@ -219,7 +219,7 @@ class Bar:
 
     Foo: type = module.Foo
 
-    class FooFactory(DataclassFactory[Foo]):  # type:ignore[valid-type]
+    class FooFactory(DataclassFactory[Foo]):  # type: ignore[valid-type]
         __model__ = Foo
 
     foo = FooFactory.build()

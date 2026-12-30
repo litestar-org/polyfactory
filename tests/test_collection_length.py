@@ -18,7 +18,7 @@ MIN_MAX_PARAMETERS = ((10, 15), (20, 25), (30, 40), (40, 50))
 @pytest.mark.parametrize("length", range(1, 10))
 def test_annotated_type_collection_length(type_: type, length: int) -> None:
     class Foo(BaseModel):
-        foo: Annotated[type_, Len(length)]  # type: ignore
+        foo: Annotated[type_, Len(length)]  # type: ignore[valid-type]
 
     class FooFactory(ModelFactory):
         __model__ = Foo
@@ -33,7 +33,7 @@ def test_annotated_type_collection_length(type_: type, length: int) -> None:
 def test_collection_length_with_list(min_val: int, max_val: int, type_: type) -> None:
     @dataclass
     class Foo:
-        foo: type_[int]  # type: ignore
+        foo: type_[int]  # type: ignore[valid-type]
 
     class FooFactory(DataclassFactory[Foo]):
         __model__ = Foo
@@ -162,7 +162,7 @@ def test_collection_length_with_literal(type_: type, min_items: int, max_inc: in
 
     @dataclass
     class MyModel:
-        animal_collection: type_[literal_type]  # type: ignore
+        animal_collection: type_[literal_type]  # type: ignore[valid-type]
 
     class MyFactory(DataclassFactory):
         __model__ = MyModel
@@ -187,7 +187,7 @@ def test_collection_length_with_enum(type_: type, min_items: int, max_inc: int) 
         MONKEY = "Monkey"
 
     class MyModel(BaseModel):
-        animal_collection: type_[Animal]  # type: ignore
+        animal_collection: type_[Animal]  # type: ignore[valid-type]
 
     class MyFactory(ModelFactory):
         __model__ = MyModel

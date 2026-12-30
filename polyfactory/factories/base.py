@@ -723,7 +723,7 @@ class BaseFactory(ABC, Generic[T]):
                         build_context=build_context,
                     )
                 return handle_constrained_collection(
-                    collection_type=collection_type,  # type: ignore[type-var]
+                    collection_type=collection_type,  # type: ignore[type-var]  # pyright: ignore[reportArgumentType]
                     factory=cls,
                     field_meta=field_meta.children[0] if field_meta.children else field_meta,
                     item_type=constraints.get("item_type"),
@@ -859,7 +859,7 @@ class BaseFactory(ABC, Generic[T]):
             if cls.__randomize_collection_length__ and not is_fixed_length:
                 if collection_type is not dict:
                     return handle_constrained_collection(
-                        collection_type=collection_type,  # type: ignore[type-var]
+                        collection_type=collection_type,  # type: ignore[type-var]  # pyright: ignore[reportArgumentType]
                         factory=cls,
                         item_type=Any,
                         field_meta=field_meta.children[0] if field_meta.children else field_meta,

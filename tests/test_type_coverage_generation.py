@@ -68,7 +68,7 @@ def test_coverage_tuple() -> None:
 def test_coverage_collection(collection_annotation: type) -> None:
     Collective = make_dataclass("Collective", [("collection", collection_annotation)])
 
-    class CollectiveFactory(DataclassFactory[Collective]):  # type: ignore
+    class CollectiveFactory(DataclassFactory[Collective]):  # type: ignore[valid-type]
         __model__ = Collective
 
     results = list(CollectiveFactory.coverage())
@@ -77,7 +77,7 @@ def test_coverage_collection(collection_annotation: type) -> None:
 
     result = results[0]
 
-    collection = result.collection  # type: ignore
+    collection = result.collection  # type: ignore[attr-defined]
 
     assert len(collection) == 2
 
