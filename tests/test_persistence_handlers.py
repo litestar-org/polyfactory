@@ -34,7 +34,9 @@ def test_sync_persistence_handler_is_set_and_called_with_instance() -> None:
         __sync_persistence__ = MySyncPersistenceHandler()
 
     assert MyFactory.create_sync().name
-    assert [instance.name for instance in MyFactory.create_batch_sync(size=2)]
+    batch = MyFactory.create_batch_sync(size=2)
+    assert len(batch) == 2
+    assert all(instance.name for instance in batch)
 
 
 def test_sync_persistence_handler_is_set_and_called_with_class() -> None:
@@ -43,7 +45,9 @@ def test_sync_persistence_handler_is_set_and_called_with_class() -> None:
         __sync_persistence__ = MySyncPersistenceHandler
 
     assert MyFactory.create_sync().name
-    assert [instance.name for instance in MyFactory.create_batch_sync(size=2)]
+    batch = MyFactory.create_batch_sync(size=2)
+    assert len(batch) == 2
+    assert all(instance.name for instance in batch)
 
 
 @pytest.mark.asyncio()
@@ -53,7 +57,9 @@ async def test_async_persistence_handler_is_set_and_called_with_instance() -> No
         __async_persistence__ = MyAsyncPersistenceHandler()
 
     assert (await MyFactory.create_async()).name
-    assert [instance.name for instance in (await MyFactory.create_batch_async(size=2))]
+    batch = await MyFactory.create_batch_async(size=2)
+    assert len(batch) == 2
+    assert all(instance.name for instance in batch)
 
 
 @pytest.mark.asyncio()
@@ -63,4 +69,6 @@ async def test_async_persistence_handler_is_set_and_called_with_class() -> None:
         __async_persistence__ = MyAsyncPersistenceHandler
 
     assert (await MyFactory.create_async()).name
-    assert [instance.name for instance in (await MyFactory.create_batch_async(size=2))]
+    batch = await MyFactory.create_batch_async(size=2)
+    assert len(batch) == 2
+    assert all(instance.name for instance in batch)
