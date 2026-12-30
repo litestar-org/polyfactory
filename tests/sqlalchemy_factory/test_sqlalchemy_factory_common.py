@@ -17,6 +17,7 @@ from sqlalchemy import (
     inspect,
     orm,
     select,
+    text,
     types,
 )
 from sqlalchemy.engine import Engine
@@ -52,6 +53,7 @@ from tests.sqlalchemy_factory.models import (
     AsyncModel,
     AsyncRefreshModel,
     Author,
+    AuthorWithSystemColumn,
     Base,
     Book,
     CollectionChildMixin,
@@ -261,6 +263,26 @@ def test_computed_column_no_persistence() -> None:
 
     fields = ShapeFactory.get_model_fields()
     assert "area" in [field.name for field in fields]
+
+
+def test_system_column_build() -> None:
+    class AuthorFactory(SQLAlchemyFactory[AuthorWithSystemColumn]):
+        __model__ = AuthorWithSystemColumn
+
+    instance = AuthorFactory.build()
+    assert instance.version is not None
+
+
+def test_system_column_sync_persistence(engine: Engine) -> None:
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE author_with_system_column ADD COLUMN version INTEGER"))
+
+    class AuthorFactory(SQLAlchemyFactory[AuthorWithSystemColumn]):
+        __model__ = AuthorWithSystemColumn
+        __session__ = Session(engine)
+
+    instance = AuthorFactory.create_sync()
+    assert instance.version is None
 
 
 @pytest.mark.parametrize(

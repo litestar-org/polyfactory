@@ -154,3 +154,11 @@ class Shape(Base):
     id = Column(Integer, primary_key=True)
     side: Any = Column(Integer(), nullable=False, default=10)
     area: Any = Column(Integer, Computed("side * side"), nullable=False)
+
+
+class AuthorWithSystemColumn(Base):
+    __tablename__ = "author_with_system_column"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    version: Any = Column(Integer(), system=True)
