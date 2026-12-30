@@ -53,7 +53,6 @@ from polyfactory.field_meta import Null
 from polyfactory.fields import Ignore, PostGenerated, Require, Use
 from polyfactory.utils.helpers import (
     flatten_annotation,
-    get_collection_type,
     unwrap_annotation,
     unwrap_args,
     unwrap_optional,
@@ -69,10 +68,6 @@ from polyfactory.utils.predicates import (
 )
 from polyfactory.utils.types import NoneType
 from polyfactory.value_generators.complex_types import handle_collection_type, handle_collection_type_coverage
-from polyfactory.value_generators.constrained_collections import (
-    handle_constrained_collection,
-    handle_constrained_mapping,
-)
 from polyfactory.value_generators.constrained_dates import handle_constrained_date
 from polyfactory.value_generators.constrained_numbers import (
     handle_constrained_decimal,
@@ -708,30 +703,16 @@ class BaseFactory(ABC, Generic[T]):
                     pattern=constraints.get("pattern"),
                 )
 
-            try:
-                collection_type = get_collection_type(annotation)
-            except ValueError:
-                collection_type = None
-            if collection_type is not None:
-                if collection_type is dict:
-                    return handle_constrained_mapping(
-                        factory=cls,
-                        field_meta=field_meta,
-                        min_items=constraints.get("min_length"),
-                        max_items=constraints.get("max_length"),
-                        field_build_parameters=field_build_parameters,
-                        build_context=build_context,
-                    )
-                return handle_constrained_collection(
-                    collection_type=collection_type,  # type: ignore[type-var]  # pyright: ignore[reportArgumentType]
-                    factory=cls,
-                    field_meta=field_meta.children[0] if field_meta.children else field_meta,
-                    item_type=constraints.get("item_type"),
-                    max_items=constraints.get("max_length"),
-                    min_items=constraints.get("min_length"),
-                    unique_items=constraints.get("unique_items", False),
+            if is_safe_subclass(annotation, (Mapping, Sequence, set, frozenset)):
+                return handle_collection_type(
+                    field_meta,
+                    get_type_origin(annotation) or annotation,
+                    cls,
                     field_build_parameters=field_build_parameters,
                     build_context=build_context,
+                    min_items=constraints.get("min_length"),
+                    max_items=constraints.get("max_length"),
+                    unique_items=constraints.get("unique_items", False),
                 )
 
             if is_safe_subclass(annotation, date):
@@ -753,7 +734,7 @@ class BaseFactory(ABC, Generic[T]):
             if is_safe_subclass(annotation, Path) and (path_constraint := constraints.get("path_type")):
                 return handle_constrained_path(constraint=path_constraint, faker=cls.__faker__)
         except TypeError as e:
-            raise ParameterException from e
+            raise ParameterException(str(e)) from e
 
         msg = f"received constraints for unsupported type {annotation}"
         raise ParameterException(msg)
@@ -852,37 +833,15 @@ class BaseFactory(ABC, Generic[T]):
             return factory.batch(size=batch_size, _build_context=build_context)
 
         if (origin := get_type_origin(unwrapped_annotation)) and is_safe_subclass(origin, Collection):
-            collection_type = get_collection_type(unwrapped_annotation)
-            is_fixed_length = collection_type is tuple and (
-                not field_meta.children or field_meta.children[-1].annotation != Ellipsis
-            )
-            if cls.__randomize_collection_length__ and not is_fixed_length:
-                if collection_type is not dict:
-                    return handle_constrained_collection(
-                        collection_type=collection_type,  # type: ignore[type-var]  # pyright: ignore[reportArgumentType]
-                        factory=cls,
-                        item_type=Any,
-                        field_meta=field_meta.children[0] if field_meta.children else field_meta,
-                        min_items=cls.__min_collection_length__,
-                        max_items=cls.__max_collection_length__,
-                        field_build_parameters=field_build_parameters,
-                        build_context=build_context,
-                    )
-                return handle_constrained_mapping(
-                    factory=cls,
-                    field_meta=field_meta,
-                    min_items=cls.__min_collection_length__,
-                    max_items=cls.__max_collection_length__,
-                    field_build_parameters=field_build_parameters,
-                    build_context=build_context,
-                )
-
+            has_random_length = cls.__randomize_collection_length__
             return handle_collection_type(
                 field_meta,
                 origin,
                 cls,
                 field_build_parameters=field_build_parameters,
                 build_context=build_context,
+                min_items=cls.__min_collection_length__ if has_random_length else None,
+                max_items=cls.__max_collection_length__ if has_random_length else None,
             )
 
         if is_type_var(unwrapped_annotation):
@@ -930,6 +889,7 @@ class BaseFactory(ABC, Generic[T]):
             yield CoverageContainer(cast("list[Any]", field_meta.examples))
             return
 
+        field_meta = cls._resolve_field_meta(field_meta)
         members = cls._get_union_members_to_cover(field_meta)
         if members is not None:
             for member in members:
@@ -940,8 +900,6 @@ class BaseFactory(ABC, Generic[T]):
             return
 
         for unwrapped_annotation in flatten_annotation(field_meta.annotation):
-            unwrapped_annotation = cls._resolve_forward_references(unwrapped_annotation)  # noqa: PLW2901
-
             if unwrapped_annotation in (None, NoneType):
                 yield None
 
@@ -973,10 +931,6 @@ class BaseFactory(ABC, Generic[T]):
                 )
 
             elif (origin := get_type_origin(unwrapped_annotation)) and issubclass(origin, Collection):
-                if not field_meta.children:
-                    msg = "A subclass of Collection should always have children in its field_meta"
-                    raise ParameterException(msg)
-
                 yield handle_collection_type_coverage(field_meta, origin, cls, build_context=build_context)
 
             elif is_type_var(unwrapped_annotation):

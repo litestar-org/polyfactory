@@ -1,16 +1,88 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, MutableMapping, MutableSequence
+from collections.abc import Iterable, Mapping, MutableMapping, MutableSequence, MutableSet
 from collections.abc import Set as AbstractSet
-from typing import TYPE_CHECKING, Any, cast
+from inspect import isabstract
+from typing import TYPE_CHECKING, Any, Tuple, get_args  # noqa: UP035
 
-from typing_extensions import is_typeddict
-
+from polyfactory.utils.helpers import get_collection_type, unwrap_annotation
 from polyfactory.utils.model_coverage import CoverageContainer
+from polyfactory.value_generators.constrained_collections import (
+    handle_constrained_collection,
+    handle_constrained_mapping,
+)
 
 if TYPE_CHECKING:
     from polyfactory.factories.base import BaseFactory, BuildContext
     from polyfactory.field_meta import FieldMeta
+
+
+def _create_collection(container_type: type, items: Any) -> Any:
+    """Create a collection with the given items.
+
+    One that can be changed is created empty and then filled, and any other is created from the items.
+    """
+    if isabstract(container_type):
+        container_type = get_collection_type(container_type)
+
+    if type(items) is container_type:
+        return items
+    if not issubclass(container_type, (MutableMapping, MutableSequence, MutableSet)):
+        return container_type(items)  # type: ignore[call-arg]
+
+    container = container_type()
+    if isinstance(container, MutableMapping):
+        for key, value in items.items():
+            container[key] = value
+    elif isinstance(container, MutableSequence):
+        container.extend(items)
+    else:
+        for item in items:
+            container.add(item)
+    return container
+
+
+def _get_item_field_metas(field_meta: FieldMeta) -> list[FieldMeta]:
+    return [child for child in field_meta.children or [] if child.annotation != Ellipsis]
+
+
+def _generate_item_for_each_type(
+    field_meta: FieldMeta,
+    container_type: type,
+    factory: type[BaseFactory[Any]],
+    field_build_parameters: Any | None,
+    build_context: BuildContext | None,
+) -> Any:
+    def get_value(child_meta: FieldMeta) -> Any:
+        return factory.get_field_value(
+            child_meta, field_build_parameters=field_build_parameters, build_context=build_context
+        )
+
+    children = _get_item_field_metas(field_meta)
+    seen_models = factory._get_build_context(build_context)["seen_models"]
+    if any(child.annotation in seen_models for child in children):
+        children = []
+
+    if issubclass(container_type, Mapping):
+        return {get_value(key): get_value(value) for key, value in zip(children[::2], children[1::2])}
+    return [get_value(child) for child in children]
+
+
+def _has_type_for_each_item(field_meta: FieldMeta, container_type: type) -> bool:
+    """Whether the length can't change, as in ``tuple[int, str]``."""
+    if not issubclass(container_type, tuple):
+        return False
+    annotation = unwrap_annotation(field_meta.type)
+    return annotation not in (tuple, Tuple) and get_args(annotation)[-1:] != (Ellipsis,)  # noqa: UP006
+
+
+def _get_missing_item_field_meta(field_meta: FieldMeta) -> FieldMeta:
+    """Get the field meta of the items of a collection without children.
+
+    A bare collection has none, as it can have any items. Nor does ``List[None]``, as they leave out ``None``.
+    """
+    item_type, *_ = get_args(unwrap_annotation(field_meta.type)) or (Any,)
+    return field_meta.from_type(item_type, name=field_meta.name)
 
 
 def handle_collection_type(
@@ -19,77 +91,64 @@ def handle_collection_type(
     factory: type[BaseFactory[Any]],
     field_build_parameters: Any | None = None,
     build_context: BuildContext | None = None,
+    *,
+    min_items: int | None = None,
+    max_items: int | None = None,
+    unique_items: bool = False,
 ) -> Any:
     """Handle generation of container types recursively.
+
+    Without ``min_items`` and ``max_items``, there is one item for each type argument. With them, a custom class becomes a
+    plain collection, except for a tuple with a type for each item.
 
     :param container_type: A type that can accept type arguments.
     :param factory: A factory.
     :param field_meta: A field meta instance.
     :param field_build_parameters: Any build parameters passed to the factory as kwarg values.
     :param build_context: BuildContext data for current build.
+    :param min_items: Minimal number of items. There can be fewer if there aren't enough unique values.
+    :param max_items: Maximal number of items.
+    :param unique_items: Whether the items should be unique.
 
     :returns: A built result.
     """
-    container = container_type()
-    if field_meta.children is None or any(
-        child_meta.annotation in factory._get_build_context(build_context)["seen_models"]
-        for child_meta in field_meta.children
-    ):
-        return container
+    items: Any
+    has_length = min_items is not None or max_items is not None
+    is_item_for_each_type = not has_length or _has_type_for_each_item(field_meta, container_type)
+    if not is_item_for_each_type:
+        # The class of a collection with a length isn't kept.
+        container_type = get_collection_type(container_type)
 
-    if issubclass(container_type, MutableMapping) or is_typeddict(container_type):
-        for key_field_meta, value_field_meta in cast(
-            "Iterable[tuple[FieldMeta, FieldMeta]]",
-            zip(field_meta.children[::2], field_meta.children[1::2]),
-        ):
-            key = factory.get_field_value(
-                key_field_meta, field_build_parameters=field_build_parameters, build_context=build_context
-            )
-            value = factory.get_field_value(
-                value_field_meta, field_build_parameters=field_build_parameters, build_context=build_context
-            )
-            container[key] = value
-        return container
-
-    if issubclass(container_type, MutableSequence):
-        container.extend(
-            [
-                factory.get_field_value(
-                    subfield_meta, field_build_parameters=field_build_parameters, build_context=build_context
-                )
-                for subfield_meta in field_meta.children
-            ]
+    if is_item_for_each_type:
+        items = _generate_item_for_each_type(field_meta, container_type, factory, field_build_parameters, build_context)
+    elif issubclass(container_type, Mapping):
+        items = handle_constrained_mapping(
+            factory=factory,
+            field_meta=field_meta,
+            min_items=min_items,
+            max_items=max_items,
+            field_build_parameters=field_build_parameters,
+            build_context=build_context,
         )
-        return container
-
-    if issubclass(container_type, set):
-        for subfield_meta in field_meta.children:
-            container.add(
-                factory.get_field_value(
-                    subfield_meta, field_build_parameters=field_build_parameters, build_context=build_context
-                )
-            )
-        return container
-
-    if issubclass(container_type, AbstractSet):
-        return container.union(
-            handle_collection_type(
-                field_meta, set, factory, field_build_parameters=field_build_parameters, build_context=build_context
-            )
+    else:
+        item = field_meta.children[0] if field_meta.children else _get_missing_item_field_meta(field_meta)
+        items_type: type[Any] = set if issubclass(container_type, AbstractSet) else list
+        items = handle_constrained_collection(
+            collection_type=items_type,
+            factory=factory,
+            field_meta=item,
+            item_type=item.annotation,
+            min_items=min_items,
+            max_items=max_items,
+            unique_items=unique_items,
+            field_build_parameters=field_build_parameters,
+            build_context=build_context,
         )
 
-    if issubclass(container_type, tuple):
-        return container_type(
-            factory.get_field_value(child, field_build_parameters=field_build_parameters, build_context=build_context)
-            for child in field_meta.children
-            if child.annotation != Ellipsis
-        )
-
-    msg = f"Unsupported container type: {container_type}"
-    raise NotImplementedError(msg)
+    return _create_collection(container_type, items)
 
 
-def handle_collection_type_coverage(  # noqa: C901, PLR0911
+def handle_collection_type_coverage(
     field_meta: FieldMeta,
     container_type: type,
     factory: type[BaseFactory[Any]],
@@ -103,54 +162,19 @@ def handle_collection_type_coverage(  # noqa: C901, PLR0911
 
     :returns: An unresolved built result.
     """
-    container = container_type()
-    if not field_meta.children:
-        return container
 
-    if issubclass(container_type, MutableMapping) or is_typeddict(container_type):
-        for key_field_meta, value_field_meta in cast(
-            "Iterable[tuple[FieldMeta, FieldMeta]]",
-            zip(field_meta.children[::2], field_meta.children[1::2]),
-        ):
-            key = CoverageContainer(factory.get_field_value_coverage(key_field_meta, build_context=build_context))
-            value = CoverageContainer(factory.get_field_value_coverage(value_field_meta, build_context=build_context))
-            container[key] = value
-        return container
+    def get_values(child_meta: FieldMeta) -> Iterable[Any]:
+        return factory.get_field_value_coverage(child_meta, build_context=build_context)
 
-    if issubclass(container_type, MutableSequence):
-        container_instance = container_type()
-        for subfield_meta in field_meta.children:
-            container_instance.extend(factory.get_field_value_coverage(subfield_meta, build_context=build_context))
-
-        return container_instance
-
-    if issubclass(container_type, set):
-        set_instance = container_type()
-        for subfield_meta in field_meta.children:
-            set_instance = set_instance.union(
-                factory.get_field_value_coverage(subfield_meta, build_context=build_context)
-            )
-
-        return set_instance
-
-    if issubclass(container_type, AbstractSet):
-        return container.union(handle_collection_type_coverage(field_meta, set, factory, build_context=build_context))
-
-    if issubclass(container_type, tuple):
-        if field_meta.children[-1].annotation == Ellipsis:
-            return (
-                CoverageContainer(
-                    factory.get_field_value_coverage(
-                        field_meta.children[0],
-                        build_context=build_context,
-                    )
-                ),
-            )
-
-        return container_type(
-            CoverageContainer(factory.get_field_value_coverage(subfield_meta, build_context=build_context))
-            for subfield_meta in field_meta.children
-        )
-
-    msg = f"Unsupported container type: {container_type}"
-    raise NotImplementedError(msg)
+    children = _get_item_field_metas(field_meta)
+    items: Any
+    if issubclass(container_type, Mapping):
+        items = {
+            CoverageContainer(get_values(key)): CoverageContainer(get_values(value))
+            for key, value in zip(children[::2], children[1::2])
+        }
+    elif issubclass(container_type, tuple):
+        items = [CoverageContainer(get_values(child)) for child in children]
+    else:
+        items = [value for child in children for value in get_values(child)]
+    return _create_collection(container_type, items)

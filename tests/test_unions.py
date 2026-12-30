@@ -174,6 +174,24 @@ def test_forward_reference_to_union_or_recursive_model(annotation: Any, target: 
     assert _types(_forward_reference_factory(FieldMeta.from_type(annotation, name="value"), target)) == expected
 
 
+@pytest.mark.parametrize(
+    ("annotation", "target", "expected"),
+    [
+        (ForwardRef("Later"), list[int], [[int]]),
+        (list[ForwardRef("Later")], list[int], [[[int]]]),  # type: ignore[misc]
+        (ForwardRef("Later"), Union[int, str], [int, str]),
+        (Optional[ForwardRef("Later")], Union[int, str], [int, str, type(None)]),
+    ],
+)
+def test_coverage_of_forward_reference(annotation: Any, target: Any, expected: list[Any]) -> None:
+    def get_shape(value: Any) -> Any:
+        return [get_shape(item) for item in value] if isinstance(value, list) else type(value)
+
+    factory = _forward_reference_factory(FieldMeta.from_type(annotation, name="value"), target)
+
+    assert [get_shape(result.value) for result in factory.coverage()] == expected
+
+
 def test_forward_reference_keeps_constraints() -> None:
     field_meta = FieldMeta.from_type(Annotated[ForwardRef("Later"), Ge(5), Le(6)], name="value")
 
