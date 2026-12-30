@@ -136,6 +136,7 @@ warn_untyped_fields = true
 disallow_any_generics = true
 
 [tool.pyright]
+enableTypeIgnoreComments = false
 include = ["polyfactory", "tests", "examples"]
 exclude = ["tools/**/*.*"]
 

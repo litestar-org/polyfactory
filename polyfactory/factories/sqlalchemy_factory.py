@@ -321,7 +321,7 @@ class SQLAlchemyFactory(BaseFactory[T], Generic[T]):
                 if (value := getattr(type_engine, sqlalchemy_field, None)) is not None:
                     constraints[constraint_field] = value  # type: ignore[literal-required]
         if constraints:
-            annotation = Annotated[annotation, Frozendict(constraints)]  # type: ignore[assignment]
+            annotation = Annotated[annotation, Frozendict(constraints)]  # type: ignore[assignment]  # pyright: ignore[reportAssignmentType]
 
         return annotation
 
@@ -335,11 +335,11 @@ class SQLAlchemyFactory(BaseFactory[T], Generic[T]):
             annotation = cls._get_type_from_type_engine(column.type)
 
         if column.nullable:
-            annotation = Union[annotation, None]  # type: ignore[assignment]
+            annotation = Union[annotation, None]  # type: ignore[assignment]  # pyright: ignore[reportAssignmentType]
 
         if column.computed:
             constraints: SQLAlchemyConstraints = {"computed": True}
-            annotation = Annotated[annotation, Frozendict(constraints)]  # type: ignore[assignment]
+            annotation = Annotated[annotation, Frozendict(constraints)]  # type: ignore[assignment]  # pyright: ignore[reportAssignmentType]
 
         return annotation
 
@@ -401,7 +401,7 @@ class SQLAlchemyFactory(BaseFactory[T], Generic[T]):
     def get_model_fields(cls) -> list[FieldMeta]:
         fields_meta: list[FieldMeta] = []
 
-        table: Mapper = inspect(cls.__model__)  # type: ignore[assignment]
+        table: Mapper = inspect(cls.__model__)  # type: ignore[assignment]  # pyright: ignore[reportAssignmentType]
         fields_meta.extend(
             FieldMeta.from_type(
                 annotation=cls.get_type_from_column(column),

@@ -101,7 +101,7 @@ def test_post_generation() -> None:
         assert isinstance(values["from_dt"], datetime)
         assert isinstance(values["to_dt"], datetime)
         difference = values["to_dt"] - values["from_dt"]
-        return difference.days > kwargs["threshold"]  # type: ignore
+        return difference.days > kwargs["threshold"]  # type: ignore[no-any-return]
 
     def make_caption(name: str, values: Any, **kwargs: Any) -> str:
         assert name == "caption"

@@ -172,7 +172,7 @@ class PydanticFieldMeta(FieldMeta):
         metadata, is_json = [], False
         # Pydantic only collects the outer metadata. It comes last, so that it takes priority.
         for m in (*cls.get_constraints_metadata(field_info.annotation), *field_info.metadata):
-            if not is_json and isinstance(m, Json):  # type: ignore[misc]
+            if not is_json and isinstance(m, Json):  # type: ignore[misc]  # pyright: ignore[reportArgumentType]
                 is_json = True
             elif m is not None:
                 metadata.append(m)
@@ -416,7 +416,7 @@ class ModelFactory(BaseFactory[T], Generic[T]):
                 cls._fields_metadata = [
                     PydanticFieldMeta.from_model_field(
                         field,
-                        use_alias=not cls.__model__.__config__.allow_population_by_field_name,  # type: ignore[attr-defined]
+                        use_alias=not cls.__model__.__config__.allow_population_by_field_name,  # type: ignore[attr-defined]  # pyright: ignore[reportAttributeAccessIssue]
                     )
                     for field in cls.__model__.__fields__.values()
                 ]

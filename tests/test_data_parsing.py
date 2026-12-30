@@ -142,7 +142,7 @@ def test_class_parsing() -> None:
 )
 def test_optional_url_field_parsed_correctly(type_: type) -> None:
     class MyModel(BaseModel):
-        url: Optional[type_]  # type: ignore
+        url: Optional[type_]  # type: ignore[valid-type]
 
     class MyFactory(ModelFactory[MyModel]):
         __model__ = MyModel
