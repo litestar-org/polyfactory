@@ -48,7 +48,15 @@ def test_custom_collections() -> None:
 @pytest.mark.parametrize("randomize", (True, False))
 @pytest.mark.parametrize(
     "annotation",
-    (list[int], set[int], tuple[int, str], tuple[int, ...], dict[str, int], Annotated[dict[str, int], Len(2)]),
+    (
+        list[int],
+        set[int],
+        frozenset[int],
+        tuple[int, str],
+        tuple[int, ...],
+        dict[str, int],
+        Annotated[dict[str, int], Len(2)],
+    ),
 )
 def test_get_field_value_overridden_with_keyword_arguments(annotation: Any, randomize: bool) -> None:
     class Factory(DataclassFactory[Any]):
@@ -64,7 +72,9 @@ def test_get_field_value_overridden_with_keyword_arguments(annotation: Any, rand
 
 
 @pytest.mark.parametrize("randomize", (True, False))
-@pytest.mark.parametrize("annotation", (list[Annotated[Item, "x"]], set[Item], tuple[Item, ...], tuple[Item, Item]))
+@pytest.mark.parametrize(
+    "annotation", (list[Annotated[Item, "x"]], set[Item], frozenset[Item], tuple[Item, ...], tuple[Item, Item])
+)
 def test_build_parameters_for_every_item(annotation: Any, randomize: bool) -> None:
     class Factory(DataclassFactory[Item]):
         __randomize_collection_length__ = randomize

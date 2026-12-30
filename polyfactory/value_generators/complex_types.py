@@ -37,52 +37,32 @@ def handle_collection_type(
     ):
         return container
 
+    def get_value(child_meta: FieldMeta) -> Any:
+        return factory.get_field_value(
+            child_meta, field_build_parameters=field_build_parameters, build_context=build_context
+        )
+
     if issubclass(container_type, MutableMapping) or is_typeddict(container_type):
-        for key_field_meta, value_field_meta in cast(
-            "Iterable[tuple[FieldMeta, FieldMeta]]",
-            zip(field_meta.children[::2], field_meta.children[1::2]),
-        ):
-            key = factory.get_field_value(
-                key_field_meta, field_build_parameters=field_build_parameters, build_context=build_context
-            )
-            value = factory.get_field_value(
-                value_field_meta, field_build_parameters=field_build_parameters, build_context=build_context
-            )
-            container[key] = value
+        for key_field_meta, value_field_meta in zip(field_meta.children[::2], field_meta.children[1::2]):
+            key = get_value(key_field_meta)
+            container[key] = get_value(value_field_meta)
         return container
 
     if issubclass(container_type, MutableSequence):
-        container.extend(
-            [
-                factory.get_field_value(
-                    subfield_meta, field_build_parameters=field_build_parameters, build_context=build_context
-                )
-                for subfield_meta in field_meta.children
-            ]
-        )
+        container.extend([get_value(child_meta) for child_meta in field_meta.children])
         return container
 
     if issubclass(container_type, set):
-        for subfield_meta in field_meta.children:
-            container.add(
-                factory.get_field_value(
-                    subfield_meta, field_build_parameters=field_build_parameters, build_context=build_context
-                )
-            )
+        for child_meta in field_meta.children:
+            container.add(get_value(child_meta))
         return container
 
     if issubclass(container_type, AbstractSet):
-        return container.union(
-            handle_collection_type(
-                field_meta, set, factory, field_build_parameters=field_build_parameters, build_context=build_context
-            )
-        )
+        return container.union({get_value(child_meta) for child_meta in field_meta.children})
 
     if issubclass(container_type, tuple):
         return container_type(
-            factory.get_field_value(child, field_build_parameters=field_build_parameters, build_context=build_context)
-            for child in field_meta.children
-            if child.annotation != Ellipsis
+            get_value(child_meta) for child_meta in field_meta.children if child_meta.annotation != Ellipsis
         )
 
     msg = f"Unsupported container type: {container_type}"
