@@ -57,7 +57,12 @@ from polyfactory.utils.helpers import (
     unwrap_args,
     unwrap_optional,
 )
-from polyfactory.utils.model_coverage import CoverageContainer, CoverageContainerCallable, resolve_kwargs_coverage
+from polyfactory.utils.model_coverage import (
+    CoverageCollection,
+    CoverageContainer,
+    CoverageContainerCallable,
+    resolve_kwargs_coverage,
+)
 from polyfactory.utils.predicates import (
     get_type_origin,
     is_forward_ref,
@@ -387,17 +392,23 @@ class BaseFactory(ABC, Generic[T]):
                 return CoverageContainer(field_value.coverage(_build_context=build_context, **field_build_parameters))
 
             if isinstance(field_build_parameters, Sequence):
-                return [
+                items = [
                     CoverageContainer(field_value.coverage(_build_context=build_context, **parameter))
                     for parameter in field_build_parameters
                 ]
+                return CoverageCollection(items, list)
 
             return CoverageContainer(field_value.coverage())
 
         if isinstance(field_value, Use):
             return field_value.to_value()
 
-        return CoverageContainerCallable(field_value) if callable(field_value) else field_value
+        if callable(field_value):
+            return CoverageContainerCallable(field_value)
+
+        return (
+            field_value if isinstance(field_value, Hashable) else CoverageContainerCallable(copy.deepcopy, field_value)
+        )
 
     @classmethod
     def _get_config(cls, build_context: BuildContext | None = None) -> dict[str, Any]:
