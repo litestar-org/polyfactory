@@ -16,7 +16,7 @@ from polyfactory.utils.helpers import (
     unwrap_to_type,
 )
 from polyfactory.utils.normalize_type import normalize_type
-from polyfactory.utils.predicates import is_annotated, is_optional, is_union
+from polyfactory.utils.predicates import is_annotated, is_optional, is_type_alias, is_union
 from polyfactory.utils.types import NoneType
 
 if TYPE_CHECKING:
@@ -74,6 +74,7 @@ class FieldMetaChanges(TypedDict, total=False):
     default: Any
     examples: list[Any] | None
     name: str
+    raw_annotation: Any
     required: bool
 
 
@@ -85,7 +86,17 @@ _CHILDREN_INFO = (
 class FieldMeta:
     """Factory field metadata container. This class is used to store the data about a field of a factory's model."""
 
-    __slots__ = ("__dict__", "_children", "annotation", "constraints", "default", "examples", "name", "random")
+    __slots__ = (
+        "__dict__",
+        "_children",
+        "annotation",
+        "constraints",
+        "default",
+        "examples",
+        "name",
+        "random",
+        "raw_annotation",
+    )
 
     annotation: Any
     random: Random
@@ -93,6 +104,7 @@ class FieldMeta:
     name: str
     constraints: Constraints | None
     examples: list[Any] | None
+    raw_annotation: Any
 
     def __init__(
         self,
@@ -104,6 +116,7 @@ class FieldMeta:
         constraints: Constraints | None = None,
         examples: list[Any] | None = None,
         required: bool = True,
+        raw_annotation: Any = Null,
     ) -> None:
         """Create a factory field metadata instance."""
         if children is not None:
@@ -112,6 +125,8 @@ class FieldMeta:
             )
 
         self.annotation = annotation
+        # The annotation before normalize_type, so a provider registered for a type alias still matches.
+        self.raw_annotation = annotation if raw_annotation is Null else raw_annotation
         self._children = children
         self.default = default
         self.name = name
@@ -185,7 +200,11 @@ class FieldMeta:
                 "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
             )
 
+        raw_annotation = annotation
         annotation = normalize_type(annotation)
+        # Only an alias differs from what it normalizes to, and only that is worth remembering.
+        if not is_type_alias(raw_annotation):
+            raw_annotation = annotation
         annotated = is_annotated(annotation)
         if metadata := get_annotation_metadata(annotation):
             if constraints is None:
@@ -207,6 +226,7 @@ class FieldMeta:
             constraints=constraints,
             examples=examples,
             required=required,
+            raw_annotation=raw_annotation,
         )
 
         children = children or field._children

@@ -131,6 +131,7 @@ class PydanticFieldMeta(FieldMeta):
         constraints: PydanticConstraints | None = None,
         examples: list[Any] | None = None,
         required: bool = True,
+        raw_annotation: Any = Null,
     ) -> None:
         check_for_deprecated_parameters(
             "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
@@ -142,6 +143,7 @@ class PydanticFieldMeta(FieldMeta):
             constraints=constraints,
             examples=examples,
             required=required,
+            raw_annotation=raw_annotation,
         )
         self._children = children
 

@@ -1,4 +1,6 @@
+import sys
 from dataclasses import dataclass
+from types import ModuleType
 from typing import Any, Callable, Generic, TypeVar
 
 import pytest
@@ -171,3 +173,31 @@ def test_nested_factory_uses_its_own_provider_map() -> None:
 
     assert outer.a == 1
     assert outer.inner.b == 2
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 requires Python 3.12+")
+def test_provider_matches_type_alias_before_its_value(create_module: Callable[[str], ModuleType]) -> None:
+    # A type statement stays a TypeAliasType in the annotation, which normalize_type unwraps.
+    module = create_module(
+        """
+from dataclasses import dataclass
+
+
+type Alias = int
+
+
+@dataclass
+class Model:
+    value: Alias
+    maybe: Alias | None
+""",
+    )
+
+    class ModelFactory(DataclassFactory[module.Model]):
+        @classmethod
+        def get_provider_map(cls) -> dict[Any, Callable[[], Any]]:
+            return {**super().get_provider_map(), module.Alias: lambda: 7}
+
+    for instance in [ModelFactory.build(), *ModelFactory.coverage()]:
+        assert instance.value == 7
+        assert instance.maybe in {7, None}
