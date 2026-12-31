@@ -84,9 +84,6 @@ def handle_constrained_collection(
     :returns: A collection value.
     """
     build_context = factory._get_build_context(build_context)
-    if field_meta.annotation in build_context["seen_models"]:
-        return collection_type()
-
     unique_items = unique_items or collection_type in (frozenset, set)
     max_unique_items = _count_possible_values(field_meta.annotation) if unique_items else None
     collection: set[Any] | list[Any] = set() if unique_items else []
@@ -125,7 +122,7 @@ def handle_constrained_mapping(
     """
     build_context = factory._get_build_context(build_context)
     children = field_meta.children
-    if not children or any(child.annotation in build_context["seen_models"] for child in children):
+    if not children:
         return {}
 
     key_field_meta = children[0]

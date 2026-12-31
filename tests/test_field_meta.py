@@ -76,7 +76,7 @@ def test_creating_and_copying_does_not_warn() -> None:
         copied = copy.copy(field_meta)
         deep_copied = copy.deepcopy(field_meta)
 
-    assert copied.children is field_meta.children
+    assert repr(copied) == repr(field_meta)
     assert deep_copied.annotation == field_meta.annotation
 
 

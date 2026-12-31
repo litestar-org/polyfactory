@@ -6,7 +6,7 @@ from functools import partial
 from inspect import isabstract
 from typing import TYPE_CHECKING, Any, Tuple, get_args  # noqa: UP035
 
-from polyfactory.utils.helpers import get_collection_type, unwrap_annotation
+from polyfactory.utils.helpers import can_avoid_recursion, get_collection_type, unwrap_annotation
 from polyfactory.utils.model_coverage import CoverageCollection, CoverageContainer
 from polyfactory.value_generators.constrained_collections import (
     handle_constrained_collection,
@@ -60,13 +60,15 @@ def _generate_item_for_each_type(
         )
 
     children = _get_item_field_metas(field_meta)
-    seen_models = factory._get_build_context(build_context)["seen_models"]
-    if any(child.annotation in seen_models for child in children):
-        children = []
-
     if issubclass(container_type, Mapping):
         return {get_value(key): get_value(value) for key, value in zip(children[::2], children[1::2])}
     return [get_value(child) for child in children]
+
+
+def _can_build_items(field_meta: FieldMeta, build_context: BuildContext | None) -> bool:
+    """Whether the items can be built. If not, the collection is left empty."""
+    seen_models = build_context["seen_models"] if build_context else set()
+    return all(can_avoid_recursion(child, seen_models) for child in field_meta.children or ())
 
 
 def _has_type_for_each_item(field_meta: FieldMeta, container_type: type) -> bool:
@@ -114,6 +116,9 @@ def handle_collection_type(
     :returns: A built result.
     """
     items: Any
+    if not _can_build_items(field_meta, build_context):
+        return _create_collection(container_type, {} if issubclass(container_type, Mapping) else [])
+
     has_length = min_items is not None or max_items is not None
     is_item_for_each_type = not has_length or _has_type_for_each_item(field_meta, container_type)
     if not is_item_for_each_type:
@@ -167,7 +172,8 @@ def handle_collection_type_coverage(
     def cover(child_meta: FieldMeta) -> CoverageContainer[Any]:
         return CoverageContainer(factory.get_field_value_coverage(child_meta, build_context=build_context))
 
-    children = _get_item_field_metas(field_meta)
+    children = _get_item_field_metas(field_meta) if _can_build_items(field_meta, build_context) else []
+
     if issubclass(container_type, Mapping):
         # The value goes first, so that seeded results stay the same.
         pairs = [

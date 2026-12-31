@@ -1,23 +1,29 @@
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import is_dataclass
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from typing_extensions import get_args, get_origin
 
 from polyfactory.constants import TYPE_MAPPING
-from polyfactory.utils.normalize_type import normalize_type
+from polyfactory.utils.normalize_type import expand_type_alias
 from polyfactory.utils.predicates import (
+    get_type_origin,
     is_annotated,
     is_new_type,
     is_optional,
+    is_recursive_type_alias,
     is_safe_subclass,
     is_type_alias,
     is_union,
+    is_variable_length,
 )
 from polyfactory.utils.types import NoneType
+
+if TYPE_CHECKING:
+    from polyfactory.field_meta import FieldMeta
 
 
 def unwrap_new_type(annotation: Any) -> Any:
@@ -79,12 +85,33 @@ def unwrap_to_type(annotation: Any) -> Any:
         if origin is Annotated:
             annotation = get_args(annotation)[0]
         elif is_type_alias(origin) or is_type_alias(annotation):
-            annotation = normalize_type(annotation)
+            annotation = expand_type_alias(annotation)
         elif is_new_type(annotation):
             annotation = unwrap_new_type(annotation)
         else:
             break
     return annotation
+
+
+def get_recursive_type_alias(annotation: Any) -> Any | None:
+    """Get the type alias that contains itself that an annotation stands for, if any.
+
+    :param annotation: A type annotation.
+
+    :returns: The type alias, with its arguments, or None.
+    """
+    while not isinstance(annotation, type):
+        if is_recursive_type_alias(annotation):
+            return annotation
+        if is_annotated(annotation):
+            annotation = get_args(annotation)[0]
+        elif is_new_type(annotation):
+            annotation = unwrap_new_type(annotation)
+        elif is_type_alias(get_origin(annotation) or annotation):
+            annotation = expand_type_alias(annotation)
+        else:
+            break
+    return None
 
 
 def flatten_annotation(annotation: Any) -> list[Any]:
@@ -175,7 +202,7 @@ def get_annotation_metadata(annotation: Any) -> Sequence[Any]:
         return [*get_annotation_metadata(inner), *metadata]
 
     if is_new_type(annotation) or is_type_alias(annotation) or is_type_alias(get_origin(annotation)):
-        return get_annotation_metadata(normalize_type(unwrap_new_type(annotation)))
+        return get_annotation_metadata(expand_type_alias(unwrap_new_type(annotation)))
 
     return []
 
@@ -209,3 +236,38 @@ def get_collection_type(annotation: Any) -> type[list | tuple | set | frozenset 
 
 def is_dataclass_instance(obj: Any) -> bool:
     return is_dataclass(obj) and not isinstance(obj, type)
+
+
+def can_avoid_recursion(
+    field_meta: FieldMeta, seen_models: Collection[type], checked_aliases: set[Any] | None = None
+) -> bool:
+    """Determine if a value can be built without repeating a model or type alias that it is inside.
+
+    :param field_meta: A field meta instance.
+    :param seen_models: The models that are being built.
+    :param checked_aliases: The type aliases that can avoid recursion, so that each is only checked once.
+
+    :returns: A boolean
+    """
+    field_type, alias = field_meta.type, field_meta._recursive_type_alias
+    if field_type in seen_models or alias in field_meta._outer_type_aliases:
+        return False
+
+    if not field_meta.children or field_meta.is_optional:
+        return True
+
+    if not is_union(field_type) and not is_safe_subclass(get_type_origin(field_type), Collection):
+        return True
+
+    if is_variable_length(field_type) and not (field_meta.constraints or {}).get("min_length"):
+        return True
+
+    checked_aliases = set() if checked_aliases is None else checked_aliases
+    if alias in checked_aliases:
+        return True
+
+    children = (can_avoid_recursion(child, seen_models, checked_aliases) for child in field_meta.children)
+    result = any(children) if is_union(field_type) else all(children)
+    if alias and result:
+        checked_aliases.add(alias)
+    return result

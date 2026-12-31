@@ -6,6 +6,7 @@ from typing_extensions import get_args, get_origin
 
 from polyfactory.utils.predicates import (
     is_generic_alias,
+    is_recursive_type_alias,
     is_type_alias,
     is_type_var,
     is_union,
@@ -19,7 +20,7 @@ def normalize_type(type_annotation: Any) -> Any:
     """Convert modern Python 3.12+ type syntax to standard annotations.
 
     Handles TypeAliasType and GenericAlias types introduced in Python 3.12+,
-    converting them to standard type annotations when needed.
+    converting them to standard type annotations when needed. An alias that contains itself is kept, as it never ends.
 
     Args:
         type_annotation: Type to normalize (convert if needed or pass through).
@@ -41,6 +42,14 @@ def normalize_type(type_annotation: Any) -> Any:
         ```
     """
 
+    if is_recursive_type_alias(type_annotation):
+        return type_annotation
+
+    return expand_type_alias(type_annotation)
+
+
+def expand_type_alias(type_annotation: Any) -> Any:
+    """Convert like ``normalize_type``, but replace the outermost type alias even if it contains itself."""
     if is_type_alias(type_annotation):
         return type_annotation.__value__
 

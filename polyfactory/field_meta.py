@@ -10,6 +10,7 @@ from polyfactory.constants import TYPE_MAPPING
 from polyfactory.utils.deprecation import check_for_deprecated_parameters
 from polyfactory.utils.helpers import (
     get_annotation_metadata,
+    get_recursive_type_alias,
     is_dataclass_instance,
     unwrap_annotated,
     unwrap_new_type,
@@ -93,6 +94,8 @@ class FieldMeta:
     name: str
     constraints: Constraints | None
     examples: list[Any] | None
+    # The type aliases containing themselves that this is a child of.
+    _outer_type_aliases: tuple[Any, ...] = ()
 
     def __init__(
         self,
@@ -112,7 +115,7 @@ class FieldMeta:
             )
 
         self.annotation = annotation
-        self._children = children
+        self._children: Any = children
         self.default = default
         self.name = name
         self.constraints = constraints
@@ -122,7 +125,9 @@ class FieldMeta:
     @property
     def children(self) -> list[FieldMeta] | None:
         """The field metas of the annotation's type arguments, if any."""
-        return self._children
+        if self._children is Null:
+            self._children = self._create_children()
+        return self._children  # type: ignore[no-any-return]
 
     @children.setter
     @deprecated(
@@ -139,13 +144,18 @@ class FieldMeta:
         return unwrap_to_type(self.annotation)
 
     @property
+    def _recursive_type_alias(self) -> Any | None:
+        """The type alias that the annotation stands for, if the alias contains itself."""
+        return get_recursive_type_alias(self.annotation)
+
+    @property
     def is_optional(self) -> bool:
         """Whether the value can be ``None``."""
         return is_optional(self.type)
 
     def __repr__(self) -> str:
         """Return a string representation of the field meta."""
-        return f"FieldMeta(name={self.name!r}, annotation={self.annotation!r}, default={self.default!r}, children={self.children!r}, constraints={self.constraints!r})"
+        return f"FieldMeta(name={self.name!r}, annotation={self.annotation!r}, default={self.default!r}, constraints={self.constraints!r})"
 
     @property
     def type_args(self) -> tuple[Any, ...]:
@@ -209,21 +219,27 @@ class FieldMeta:
             required=required,
         )
 
-        children = children or field._children
-        if not children and (type_args := field.type_args):
-            children = [
-                cls.from_type(annotation=unwrap_new_type(arg), name=name) for arg in type_args if arg is not NoneType
-            ]
-            if constraints and is_union(field.type):
-                # Constraints on a union apply to each of its members, under the member's own.
-                children = [
-                    cls.from_type(
-                        annotation=child.annotation, name=name, constraints={**constraints, **(child.constraints or {})}
-                    )
-                    for child in children
-                ]
-        field._children = children
+        field._children = children or field._children
+        if not field._children and field.type_args:
+            # A type can contain itself, so children are only created when they are needed.
+            field._children = Null
         return field
+
+    def _create_children(self) -> list[Self]:
+        children = []
+        alias = self._recursive_type_alias
+        outer_type_aliases = (*self._outer_type_aliases, alias) if alias else self._outer_type_aliases
+        for arg in map(unwrap_new_type, self.type_args):
+            if arg is NoneType:
+                continue
+            child = self.from_type(annotation=arg, name=self.name)
+            if self.constraints and is_union(self.type):
+                # Constraints on a union apply to each of its members, under the member's own.
+                constraints = cast("Constraints", {**self.constraints, **(child.constraints or {})})
+                child = self.from_type(annotation=arg, name=self.name, constraints=constraints)
+            child._outer_type_aliases = outer_type_aliases
+            children.append(child)
+        return children
 
     def replace(self, **changes: Unpack[FieldMetaChanges]) -> Self:
         """Create a copy of this field meta with some attributes changed.
@@ -239,6 +255,7 @@ class FieldMeta:
         """
         values = {name: getattr(self, name) for name in FieldMetaChanges.__annotations__}
         field = self.from_type(**{**values, **changes})
+        field._outer_type_aliases = self._outer_type_aliases
         # Only the annotation, and constraints on a union, affect the children.
         constrains_union = "constraints" in changes and is_union(self.type)
         if "annotation" not in changes and not constrains_union:

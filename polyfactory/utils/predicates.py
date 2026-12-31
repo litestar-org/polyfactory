@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Collection
+from functools import lru_cache
 from inspect import isclass
 from typing import Annotated, Any, ForwardRef, Literal, NewType, Optional, TypeVar, get_args
 
@@ -147,6 +149,36 @@ def is_type_alias(annotation: Any) -> TypeGuard[TypeAliasType]:
     return isinstance(annotation, AllTypeAliasTypes)
 
 
+def is_recursive_type_alias(annotation: Any) -> bool:
+    """Determine if the given type annotation is a type alias that contains itself, other than through a model.
+
+    :param annotation: A type annotation.
+
+    :returns: A boolean
+    """
+    alias = get_origin(annotation) or annotation
+    return is_type_alias(alias) and _contains_itself(alias)
+
+
+@lru_cache
+def _contains_itself(alias: TypeAliasType) -> bool:
+    seen: list[Any] = []
+    pending = [alias.__value__]
+    while pending:
+        item = pending.pop()
+        origin = get_origin(item) or item
+        if origin is alias:
+            return True
+        if is_type_alias(origin) and origin not in seen:
+            seen.append(origin)
+            pending.append(origin.__value__)
+        elif is_new_type(item):
+            pending.append(item.__supertype__)
+        # The arguments of a `Callable` are a list.
+        pending.extend(item if isinstance(item, list) else get_args(item))
+    return False
+
+
 def is_generic_alias(annotation: Any) -> bool:
     """Determine if the given type annotation is a generic alias.
 
@@ -155,6 +187,17 @@ def is_generic_alias(annotation: Any) -> bool:
     :returns: A boolean
     """
     return hasattr(annotation, "__origin__") and hasattr(annotation, "__args__")
+
+
+def is_variable_length(annotation: Any) -> bool:
+    """Determine if the given type annotation is a collection of any length.
+
+    :param annotation: A type annotation.
+
+    :returns: A boolean
+    """
+    origin = get_origin(annotation)
+    return is_safe_subclass(origin, Collection) and (origin is not tuple or get_args(annotation)[-1:] == (Ellipsis,))
 
 
 def is_type_var(annotation: Any) -> TypeGuard[TypeVar]:
