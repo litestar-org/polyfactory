@@ -74,7 +74,6 @@ class FieldMetaChanges(TypedDict, total=False):
     default: Any
     examples: list[Any] | None
     name: str
-    raw_annotation: Any
     required: bool
 
 
@@ -261,8 +260,10 @@ class FieldMeta:
         field = self.from_type(**{**values, **changes})
         # Only the annotation, and constraints on a union, affect the children.
         constrains_union = "constraints" in changes and is_union(self.type)
-        if "annotation" not in changes and not constrains_union:
-            field._children = self._children
+        if "annotation" not in changes:
+            field.raw_annotation = self.raw_annotation
+            if not constrains_union:
+                field._children = self._children
         return field
 
     @classmethod

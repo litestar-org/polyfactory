@@ -193,7 +193,9 @@ class Model:
 """,
     )
 
-    class ModelFactory(DataclassFactory[module.Model]):
+    class ModelFactory(DataclassFactory[Any]):
+        __model__ = module.Model
+
         @classmethod
         def get_provider_map(cls) -> dict[Any, Callable[[], Any]]:
             return {**super().get_provider_map(), module.Alias: lambda: 7}
