@@ -443,3 +443,9 @@ def test_handle_constrained_decimal_rounding_respects_inclusive_bounds(seed: int
     ge, le = Decimal("0.0051"), Decimal("0.0149")
     result = handle_constrained_decimal(random=Random(seed), ge=ge, le=le, decimal_places=2)
     assert ge <= result <= le
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_handle_constrained_decimal_rounding_raises_when_no_value_fits(seed: int) -> None:
+    with pytest.raises(ParameterException):
+        handle_constrained_decimal(random=Random(seed), gt=Decimal("1.001"), lt=Decimal("1.002"), decimal_places=2)

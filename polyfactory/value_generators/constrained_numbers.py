@@ -417,6 +417,14 @@ def _clamp_rounded_decimal(
             value = le.quantize(step, rounding=ROUND_FLOOR)
         if lt is not None and value >= lt:
             value = lt.quantize(step, rounding=ROUND_CEILING) - step
+        if (
+            (ge is not None and value < ge)
+            or (gt is not None and value <= gt)
+            or (le is not None and value > le)
+            or (lt is not None and value >= lt)
+        ):
+            msg = f"no decimal with step {step} fits the bounds gt={gt}, ge={ge}, lt={lt}, le={le}"
+            raise ParameterException(msg)
     return value
 
 
