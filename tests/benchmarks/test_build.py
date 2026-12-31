@@ -69,6 +69,17 @@ class ParentModel(BaseModel):
     children: list[Child]
 
 
+@dataclass
+class ListOfModels:
+    children: list[Child]
+
+
+@dataclass
+class DictAndTupleOfModels:
+    by_name: dict[str, Child]
+    pair: tuple[Child, Child]
+
+
 class FlatFactory(DataclassFactory[Flat]):
     __random_seed__ = 1
 
@@ -83,6 +94,20 @@ class ParentFactory(DataclassFactory[Parent]):
 
 class ParentModelFactory(ModelFactory[ParentModel]):
     __random_seed__ = 1
+
+
+class ListOfModelsFactory(DataclassFactory[ListOfModels]):
+    __random_seed__ = 1
+    __randomize_collection_length__ = True
+    __min_collection_length__ = 5
+    __max_collection_length__ = 5
+
+
+class DictAndTupleOfModelsFactory(DataclassFactory[DictAndTupleOfModels]):
+    __random_seed__ = 1
+    __randomize_collection_length__ = True
+    __min_collection_length__ = 5
+    __max_collection_length__ = 5
 
 
 def test_build_dataclass(benchmark: BenchmarkFixture) -> None:
@@ -101,6 +126,14 @@ def test_build_nested_pydantic(benchmark: BenchmarkFixture) -> None:
     benchmark(ParentModelFactory.build)
 
 
+def test_build_list_of_models(benchmark: BenchmarkFixture) -> None:
+    benchmark(ListOfModelsFactory.build)
+
+
+def test_build_dict_and_tuple_of_models(benchmark: BenchmarkFixture) -> None:
+    benchmark(DictAndTupleOfModelsFactory.build)
+
+
 def test_batch_pydantic(benchmark: BenchmarkFixture) -> None:
     benchmark(FlatModelFactory.batch, size=100)
 
@@ -111,3 +144,7 @@ def test_coverage_dataclass(benchmark: BenchmarkFixture) -> None:
 
 def test_coverage_nested_dataclass(benchmark: BenchmarkFixture) -> None:
     benchmark(lambda: list(ParentFactory.coverage()))
+
+
+def test_coverage_dict_and_tuple_of_models(benchmark: BenchmarkFixture) -> None:
+    benchmark(lambda: list(DictAndTupleOfModelsFactory.coverage()))
