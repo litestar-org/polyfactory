@@ -199,11 +199,10 @@ class FieldMeta:
                 "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
             )
 
-        raw_annotation = annotation
+        raw_input = annotation
         annotation = normalize_type(annotation)
         # Only an alias differs from what it normalizes to, and only that is worth remembering.
-        if not is_type_alias(raw_annotation):
-            raw_annotation = annotation
+        raw_annotation = raw_input if is_type_alias(raw_input) else annotation
         annotated = is_annotated(annotation)
         if metadata := get_annotation_metadata(annotation):
             if constraints is None:
@@ -230,6 +229,15 @@ class FieldMeta:
 
         children = children or field._children
         if not children and (type_args := field.type_args):
+            # normalize_type unwraps type alias arguments inside unions (Optional[Alias] and, on 3.14+, Alias | None).
+            # Keep the un-normalized arguments so each child retains raw_annotation for provider lookup.
+            if is_union(raw_input):
+                raw_args = tuple(
+                    TYPE_MAPPING.get(arg, arg) if isinstance(arg, Hashable) else arg  # type: ignore[call-overload]
+                    for arg in get_args(raw_input)
+                )
+                if len(raw_args) == len(type_args):
+                    type_args = raw_args
             children = [
                 cls.from_type(annotation=unwrap_new_type(arg), name=name) for arg in type_args if arg is not NoneType
             ]
@@ -237,7 +245,9 @@ class FieldMeta:
                 # Constraints on a union apply to each of its members, under the member's own.
                 children = [
                     cls.from_type(
-                        annotation=child.annotation, name=name, constraints={**constraints, **(child.constraints or {})}
+                        annotation=child.raw_annotation,
+                        name=name,
+                        constraints={**constraints, **(child.constraints or {})},
                     )
                     for child in children
                 ]
