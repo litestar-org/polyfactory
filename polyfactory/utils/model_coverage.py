@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterable, Iterator, Mapping, MutableSequence
-from collections.abc import Set as AbstractSet
-from typing import Any, Generic, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
 from typing_extensions import ParamSpec
 
 from polyfactory.exceptions import ParameterException
 from polyfactory.field_meta import Null
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Iterator, Sequence
 
 
 class CoverageContainerBase(ABC):
@@ -98,57 +99,32 @@ class CoverageContainerCallable(CoverageContainerBase, Generic[T]):
         return True
 
 
-def _resolve_next(unresolved: Any) -> tuple[Any, bool]:  # noqa: C901
-    if isinstance(unresolved, CoverageContainerBase):
-        result, done = _resolve_next(unresolved.next_value())
-        return result, unresolved.is_done() and done
+class CoverageCollection(CoverageContainerBase):
+    """A coverage container for a collection made from the next value of every item.
 
-    if isinstance(unresolved, Mapping):
-        result = {}
-        done_status = True
-        for key, value in unresolved.items():
-            val_resolved, val_done = _resolve_next(value)
-            key_resolved, key_done = _resolve_next(key)
-            if val_resolved is not Null:
-                result[key_resolved] = val_resolved
-            done_status = done_status and val_done and key_done
-        return result, done_status
+    ``CoverageContainer`` gives one of its items at a time instead.
+    """
 
-    if isinstance(unresolved, (tuple, MutableSequence)):
-        result = []
-        done_status = True
-        for value in unresolved:
-            resolved, done = _resolve_next(value)
-            result.append(resolved)
-            done_status = done_status and done
-        if isinstance(unresolved, tuple):
-            result = tuple(result)
-        return result, done_status
+    def __init__(self, items: Sequence[CoverageContainerBase], create: Callable[[list[Any]], Any]) -> None:
+        """Initialize the container.
 
-    if isinstance(unresolved, set):
-        result = type(unresolved)()
-        done_status = True
-        for value in unresolved:
-            resolved, done = _resolve_next(value)
-            result.add(resolved)
-            done_status = done_status and done
-        return result, done_status
+        :param items: The containers of the items.
+        :param create: Creates the collection from the items' values.
+        """
+        self._items = items
+        self._create = create
 
-    if issubclass(type(unresolved), AbstractSet):
-        result = type(unresolved)()
-        done_status = True
-        resolved_values = []
-        for value in unresolved:
-            resolved, done = _resolve_next(value)
-            resolved_values.append(resolved)
-            done_status = done_status and done
-        return result.union(resolved_values), done_status
+    def next_value(self) -> Any:
+        return self._create([item.next_value() for item in self._items])
 
-    return unresolved, True
+    def is_done(self) -> bool:
+        return all(item.is_done() for item in self._items)
 
 
 def resolve_kwargs_coverage(kwargs: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    containers = {name: value for name, value in kwargs.items() if isinstance(value, CoverageContainerBase)}
     done = False
     while not done:
-        resolved, done = _resolve_next(kwargs)
-        yield resolved
+        resolved = {name: containers[name].next_value() if name in containers else kwargs[name] for name in kwargs}
+        done = all(container.is_done() for container in containers.values())
+        yield {name: value for name, value in resolved.items() if value is not Null}
