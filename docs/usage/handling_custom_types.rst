@@ -20,6 +20,47 @@ Alternatively, you can add a provider for your custom type to `BaseFactory`.
     :caption: Creating a custom type factory using add_provider
     :language: python
 
+Use the Field in a Provider
+---------------------------
+A provider takes no arguments, so it doesn't know which field it creates a value for. Wrap a function in ``FieldProvider``
+to receive a ``ProviderInfo`` with the field, its model, and the factory's ``random`` and ``faker``. It works in the provider map and
+with ``add_provider``.
+
+.. literalinclude:: /examples/handling_custom_types/test_example_4.py
+    :caption: Choosing a value by the name of the field
+    :language: python
+
+Other providers are ignored for literals, enums, fields with constraints, and types with arguments such as ``Box[int]`` if
+the provider is for ``Box``. A ``FieldProvider`` is used for all of them, so it has to respect the constraints itself.
+
+Call ``info.create_default()`` for the value that the field would have without any ``FieldProvider``. It respects the constraints. Call
+``info.create_value()`` to create a nested value, e.g. from ``info.field_meta.children`` for the item of a ``Box[int]``. The items of a
+collection have the name of the field, so a provider that checks for ``tags`` is also used for each item of ``tags: list[str]``.
+
+The name of the field and its model are enough to create IDs with a prefix.
+
+.. literalinclude:: /examples/handling_custom_types/test_example_5.py
+    :caption: IDs with a prefix
+    :language: python
+
+A provider for an enum can leave out members. This also applies inside other types.
+
+.. literalinclude:: /examples/handling_custom_types/test_example_6.py
+    :caption: Some members of an enum
+    :language: python
+
+``info.field_meta.constraints`` can be used to adapt a value to the field.
+
+.. literalinclude:: /examples/handling_custom_types/test_example_7.py
+    :caption: A name that fits the constraints
+    :language: python
+
+One provider for a generic type creates its items for any type argument.
+
+.. literalinclude:: /examples/handling_custom_types/test_example_8.py
+    :caption: A provider for a generic type
+    :language: python
+
 Creating Custom Base Factories
 ------------------------------
 
