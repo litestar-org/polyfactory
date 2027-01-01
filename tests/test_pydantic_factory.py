@@ -272,9 +272,9 @@ def test_factory_nested_model_collection_construct_coverage() -> None:
 
 def test_factory_use_construct() -> None:
     # factory should pass values without validation
-    invalid_age = "non_valid_age"
+    invalid_age: Any = "non_valid_age"
     non_validated_pet = PetFactory.build(factory_use_construct=True, age=invalid_age)
-    assert non_validated_pet.age == invalid_age  # type: ignore[comparison-overlap]
+    assert non_validated_pet.age == invalid_age
 
     with pytest.raises(ValidationError):
         PetFactory.build(age=invalid_age)
@@ -475,11 +475,12 @@ def test_mapping_with_annotated_nested_model() -> None:
     class ParentFactory(ModelFactory[Parent]):
         __model__ = Parent
 
-    non_validated_parent = ParentFactory.build(factory_use_construct=True, dict_field={"arb": {"a": -1}})
+    invalid_child: Any = {"a": -1}
+    non_validated_parent = ParentFactory.build(factory_use_construct=True, dict_field={"arb": invalid_child})
 
     assert set(non_validated_parent.dict_field) == {"arb"}
     # not converted
-    assert non_validated_parent.dict_field["arb"] == {"a": -1}  # type: ignore[comparison-overlap]
+    assert non_validated_parent.dict_field["arb"] == invalid_child
 
     with pytest.raises(ValidationError):
         assert ParentFactory.build(dict_field={"arb": {"a": -1}})

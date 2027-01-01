@@ -438,7 +438,7 @@ class BaseFactory(ABC, Generic[T]):
 
         for factory in reversed(BaseFactory._base_factories):
             if factory.is_supported_type(model):
-                return factory.create_factory(model, **config)
+                return cast("type[BaseFactory[U]]", factory.create_factory(model, **config))
 
         msg = f"unsupported model type {model.__name__}"
         raise ParameterException(msg)  # pragma: no cover
