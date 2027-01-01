@@ -59,13 +59,24 @@ def _generate_pattern(
     :returns: A string matching the given pattern.
     """
     regex_factory = RegexFactory(random=random)
-    result = regex_factory(pattern)
-    if min_length:
-        while len(result) < min_length:
-            result += regex_factory(pattern)
+    (ast_min, ast_max), start_anchored, end_anchored = RegexFactory.get_length_bounds(pattern)
+    target_min = min_length or 0
 
-    if max_length is not None and len(result) > max_length:
-        result = result[:max_length]
+    if (max_length is None or ast_min <= max_length) and (ast_max is None or ast_max >= target_min):
+        result = regex_factory(pattern, min_length=min_length, max_length=max_length)
+    elif (max_length is not None and ast_min > max_length) or (start_anchored and end_anchored) or ast_max == 0:
+        msg = f"Pattern {pattern!r} cannot satisfy length bounds [{target_min}, {max_length}]"
+        raise ParameterException(msg)
+    else:
+        result = regex_factory(pattern)
+        while len(result) < target_min:
+            chunk = regex_factory(pattern)
+            if not chunk:
+                break
+            result = chunk + result if end_anchored else result + chunk
+
+        if max_length is not None and len(result) > max_length:
+            result = result[-max_length:] if end_anchored else result[:max_length]
 
     if lower_case:
         result = result.lower()
