@@ -413,7 +413,7 @@ class ModelFactory(BaseFactory[T], Generic[T]):
         """
         if "_fields_metadata" not in cls.__dict__:
             if _is_pydantic_v1_model(cls.__model__):
-                cls._fields_metadata = [
+                fields_metadata: list[FieldMeta] = [
                     PydanticFieldMeta.from_model_field(
                         field,
                         use_alias=not cls.__model__.__config__.allow_population_by_field_name,  # type: ignore[attr-defined]  # pyright: ignore[reportAttributeAccessIssue]
@@ -426,7 +426,7 @@ class ModelFactory(BaseFactory[T], Generic[T]):
                     or cls.__model__.model_config.get("validate_by_name", False)
                     or cls.__model__.model_config.get("populate_by_name", False)
                 )
-                cls._fields_metadata = [
+                fields_metadata = [
                     PydanticFieldMeta.from_field_info(
                         field_info=field_info,
                         field_name=field_name,
@@ -434,6 +434,11 @@ class ModelFactory(BaseFactory[T], Generic[T]):
                     )
                     for field_name, field_info in cls.__model__.model_fields.items()  # pyright: ignore[reportGeneralTypeIssues]
                 ]
+            config_constraints, target_types = _extract_model_config_constraints(cls.__model__)
+            if config_constraints:
+                for field_meta in fields_metadata:
+                    _apply_config_constraints(field_meta, config_constraints, target_types)
+            cls._fields_metadata = fields_metadata
         return cls._fields_metadata
 
     @classmethod
@@ -645,6 +650,44 @@ class ModelFactory(BaseFactory[T], Generic[T]):
 
         mapping.update(super().get_provider_map())
         return mapping
+
+
+def _extract_model_config_constraints(model: Any) -> tuple[Constraints, tuple[type, ...]]:
+    constraints: Constraints = {}
+    if _is_pydantic_v1_model(model):
+        config = getattr(model, "__config__", None)
+        if min_len := getattr(config, "min_anystr_length", None):
+            constraints["min_length"] = min_len
+        if (max_len := getattr(config, "max_anystr_length", None)) is not None:
+            constraints["max_length"] = max_len
+        if getattr(config, "anystr_lower", False):
+            constraints["lower_case"] = True
+        if getattr(config, "anystr_upper", False):
+            constraints["upper_case"] = True
+        return constraints, (str, bytes)
+
+    config = model.model_config
+    if min_len := config.get("str_min_length"):
+        constraints["min_length"] = min_len
+    if (max_len := config.get("str_max_length")) is not None:
+        constraints["max_length"] = max_len
+    if config.get("str_to_lower"):
+        constraints["lower_case"] = True
+    if config.get("str_to_upper"):
+        constraints["upper_case"] = True
+    return constraints, (str,)
+
+
+def _apply_config_constraints(
+    field_meta: FieldMeta,
+    config_constraints: Constraints,
+    target_types: tuple[type, ...],
+) -> None:
+    if field_meta.type in target_types:
+        field_meta.constraints = {**config_constraints, **(field_meta.constraints or {})}
+    if field_meta._children:
+        for child in field_meta._children:
+            _apply_config_constraints(child, config_constraints, target_types)
 
 
 def _is_pydantic_v1_model(model: Any) -> TypeGuard[BaseModelV1]:

@@ -133,3 +133,76 @@ def test_build_v1_with_url_and_email_types() -> None:
         composed: tuple[HttpUrl, AnyHttpUrl, AnyUrl, EmailStr, NameEmail]
 
     ModelFactory.create_factory(Foo).build()
+
+
+@skip_pydantic_v1_on_py314
+def test_build_v1_with_config_anystr_constraints() -> None:
+    from pydantic.v1.fields import Field  # noqa: PLC0415
+
+    class MinModel(BaseModelV1):
+        class Config:
+            min_anystr_length = 40
+            anystr_lower = True
+
+        text: str
+        maybe_text: Optional[str]
+        raw: bytes
+        items: list[str]
+        override: str = Field(min_length=3, max_length=5)
+
+    instance = ModelFactory.create_factory(MinModel).build()
+    assert len(instance.text) >= 40
+    assert instance.text == instance.text.lower()
+    if instance.maybe_text is not None:
+        assert len(instance.maybe_text) >= 40
+    assert len(instance.raw) >= 40
+    assert all(len(item) >= 40 for item in instance.items)
+    assert 3 <= len(instance.override) <= 5
+
+    class MaxModel(BaseModelV1):
+        class Config:
+            max_anystr_length = 4
+            anystr_upper = True
+
+        text: str
+        raw: bytes
+
+    max_instance = ModelFactory.create_factory(MaxModel).build()
+    assert len(max_instance.text) <= 4
+    assert max_instance.text == max_instance.text.upper()
+    assert len(max_instance.raw) <= 4
+
+
+def test_build_v2_with_model_config_str_constraints() -> None:
+    from pydantic import ConfigDict, Field  # noqa: PLC0415
+
+    class MinModel(pydantic.BaseModel):
+        model_config = ConfigDict(str_min_length=40, str_to_lower=True)
+
+        text: str
+        maybe_text: Optional[str]
+        items: list[str]
+        mapping: dict[str, int]
+        raw: bytes
+        override: str = Field(min_length=3, max_length=5)
+
+    instance = ModelFactory.create_factory(MinModel).build()
+    assert len(instance.text) >= 40
+    assert instance.text == instance.text.lower()
+    if instance.maybe_text is not None:
+        assert len(instance.maybe_text) >= 40
+    assert all(len(item) >= 40 for item in instance.items)
+    assert all(len(key) >= 40 for key in instance.mapping)
+    assert isinstance(instance.raw, bytes)
+    assert 3 <= len(instance.override) <= 5
+
+    class MaxModel(pydantic.BaseModel):
+        model_config = ConfigDict(str_max_length=4, str_to_upper=True)
+
+        text: str
+        numbers: list[int]
+
+    max_instance = ModelFactory.create_factory(MaxModel).build()
+    assert len(max_instance.text) <= 4
+    assert max_instance.text == max_instance.text.upper()
+    assert isinstance(max_instance.numbers, list)
