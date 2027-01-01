@@ -16,7 +16,7 @@ from polyfactory.utils.helpers import (
     unwrap_to_type,
 )
 from polyfactory.utils.normalize_type import normalize_type
-from polyfactory.utils.predicates import is_annotated, is_optional, is_union
+from polyfactory.utils.predicates import is_annotated, is_optional, is_type_alias, is_union
 from polyfactory.utils.types import NoneType
 
 if TYPE_CHECKING:
@@ -85,7 +85,17 @@ _CHILDREN_INFO = (
 class FieldMeta:
     """Factory field metadata container. This class is used to store the data about a field of a factory's model."""
 
-    __slots__ = ("__dict__", "_children", "annotation", "constraints", "default", "examples", "name", "random")
+    __slots__ = (
+        "__dict__",
+        "_children",
+        "annotation",
+        "constraints",
+        "default",
+        "examples",
+        "name",
+        "random",
+        "raw_annotation",
+    )
 
     annotation: Any
     random: Random
@@ -93,6 +103,7 @@ class FieldMeta:
     name: str
     constraints: Constraints | None
     examples: list[Any] | None
+    raw_annotation: Any
 
     def __init__(
         self,
@@ -104,6 +115,7 @@ class FieldMeta:
         constraints: Constraints | None = None,
         examples: list[Any] | None = None,
         required: bool = True,
+        raw_annotation: Any = Null,
     ) -> None:
         """Create a factory field metadata instance."""
         if children is not None:
@@ -112,6 +124,8 @@ class FieldMeta:
             )
 
         self.annotation = annotation
+        # The annotation before normalize_type, so a provider registered for a type alias still matches.
+        self.raw_annotation = annotation if raw_annotation is Null else raw_annotation
         self._children = children
         self.default = default
         self.name = name
@@ -185,7 +199,10 @@ class FieldMeta:
                 "3.6", parameters=(("children", children),), removal_in="4.0", info=_CHILDREN_INFO
             )
 
+        raw_input = annotation
         annotation = normalize_type(annotation)
+        # Only an alias differs from what it normalizes to, and only that is worth remembering.
+        raw_annotation = raw_input if is_type_alias(raw_input) else annotation
         annotated = is_annotated(annotation)
         if metadata := get_annotation_metadata(annotation):
             if constraints is None:
@@ -207,10 +224,20 @@ class FieldMeta:
             constraints=constraints,
             examples=examples,
             required=required,
+            raw_annotation=raw_annotation,
         )
 
         children = children or field._children
         if not children and (type_args := field.type_args):
+            # normalize_type unwraps type alias arguments inside unions (Optional[Alias] and, on 3.14+, Alias | None).
+            # Keep the un-normalized arguments so each child retains raw_annotation for provider lookup.
+            if is_union(raw_input):
+                raw_args = tuple(
+                    TYPE_MAPPING.get(arg, arg) if isinstance(arg, Hashable) else arg  # type: ignore[call-overload]
+                    for arg in get_args(raw_input)
+                )
+                if len(raw_args) == len(type_args):
+                    type_args = raw_args
             children = [
                 cls.from_type(annotation=unwrap_new_type(arg), name=name) for arg in type_args if arg is not NoneType
             ]
@@ -218,7 +245,9 @@ class FieldMeta:
                 # Constraints on a union apply to each of its members, under the member's own.
                 children = [
                     cls.from_type(
-                        annotation=child.annotation, name=name, constraints={**constraints, **(child.constraints or {})}
+                        annotation=child.raw_annotation,
+                        name=name,
+                        constraints={**constraints, **(child.constraints or {})},
                     )
                     for child in children
                 ]
@@ -241,8 +270,10 @@ class FieldMeta:
         field = self.from_type(**{**values, **changes})
         # Only the annotation, and constraints on a union, affect the children.
         constrains_union = "constraints" in changes and is_union(self.type)
-        if "annotation" not in changes and not constrains_union:
-            field._children = self._children
+        if "annotation" not in changes:
+            field.raw_annotation = self.raw_annotation
+            if not constrains_union:
+                field._children = self._children
         return field
 
     @classmethod

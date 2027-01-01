@@ -813,7 +813,11 @@ class BaseFactory(ABC, Generic[T]):
             )
 
         provider_map = cls._get_provider_map_for_build(build_context)
-        if provider := (provider_map.get(field_meta.annotation) or provider_map.get(unwrapped_annotation)):
+        if provider := (
+            provider_map.get(field_meta.raw_annotation)
+            or provider_map.get(field_meta.annotation)
+            or provider_map.get(unwrapped_annotation)
+        ):
             return provider()
 
         if BaseFactory.is_factory_type(annotation=unwrapped_annotation):
@@ -928,7 +932,8 @@ class BaseFactory(ABC, Generic[T]):
                 )
 
             elif provider := (
-                (provider_map := cls._get_provider_map_for_build(build_context)).get(field_meta.annotation)
+                (provider_map := cls._get_provider_map_for_build(build_context)).get(field_meta.raw_annotation)
+                or provider_map.get(field_meta.annotation)
                 or provider_map.get(unwrapped_annotation)
             ):
                 yield CoverageContainerCallable(provider)
