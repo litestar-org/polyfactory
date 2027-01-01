@@ -344,97 +344,91 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="99"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 </span><span data-line="100"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Handle generation of container types recursively.</span>
 </span><span data-line="101">
-</span><span data-line="102"><span class="sd">    Without ``min_items`` and ``max_items``, there is one item for each type argument. With them, a custom class becomes a</span>
-</span><span data-line="103"><span class="sd">    plain collection, except for a tuple with a type for each item.</span>
-</span><span data-line="104">
-</span><span data-line="105"><span class="sd">    :param container_type: A type that can accept type arguments.</span>
-</span><span data-line="106"><span class="sd">    :param factory: A factory.</span>
-</span><span data-line="107"><span class="sd">    :param field_meta: A field meta instance.</span>
-</span><span data-line="108"><span class="sd">    :param field_build_parameters: Any build parameters passed to the factory as kwarg values.</span>
-</span><span data-line="109"><span class="sd">    :param build_context: BuildContext data for current build.</span>
-</span><span data-line="110"><span class="sd">    :param min_items: Minimal number of items. There can be fewer if there aren&#39;t enough unique values.</span>
-</span><span data-line="111"><span class="sd">    :param max_items: Maximal number of items.</span>
-</span><span data-line="112"><span class="sd">    :param unique_items: Whether the items should be unique.</span>
-</span><span data-line="113">
-</span><span data-line="114"><span class="sd">    :returns: A built result.</span>
-</span><span data-line="115"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="116">    <span class="n">items</span><span class="p">:</span> <span class="n">Any</span>
-</span><span data-line="117">    <span class="n">has_length</span> <span class="o">=</span> <span class="n">min_items</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">max_items</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span data-line="118">    <span class="n">is_item_for_each_type</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">has_length</span> <span class="ow">or</span> <span class="n">_has_type_for_each_item</span><span class="p">(</span><span class="n">field_meta</span><span class="p">,</span> <span class="n">container_type</span><span class="p">)</span>
-</span><span data-line="119">    <span class="k">if</span> <span class="ow">not</span> <span class="n">is_item_for_each_type</span><span class="p">:</span>
-</span><span data-line="120">        <span class="c1"># The class of a collection with a length isn&#39;t kept.</span>
-</span><span data-line="121">        <span class="n">container_type</span> <span class="o">=</span> <span class="n">get_collection_type</span><span class="p">(</span><span class="n">container_type</span><span class="p">)</span>
-</span><span data-line="122">
-</span><span data-line="123">    <span class="k">if</span> <span class="n">is_item_for_each_type</span><span class="p">:</span>
-</span><span data-line="124">        <span class="n">items</span> <span class="o">=</span> <span class="n">_generate_item_for_each_type</span><span class="p">(</span><span class="n">field_meta</span><span class="p">,</span> <span class="n">container_type</span><span class="p">,</span> <span class="n">factory</span><span class="p">,</span> <span class="n">field_build_parameters</span><span class="p">,</span> <span class="n">build_context</span><span class="p">)</span>
-</span><span data-line="125">    <span class="k">elif</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-</span><span data-line="126">        <span class="n">items</span> <span class="o">=</span> <span class="n">handle_constrained_mapping</span><span class="p">(</span>
-</span><span data-line="127">            <span class="n">factory</span><span class="o">=</span><span class="n">factory</span><span class="p">,</span>
-</span><span data-line="128">            <span class="n">field_meta</span><span class="o">=</span><span class="n">field_meta</span><span class="p">,</span>
-</span><span data-line="129">            <span class="n">min_items</span><span class="o">=</span><span class="n">min_items</span><span class="p">,</span>
-</span><span data-line="130">            <span class="n">max_items</span><span class="o">=</span><span class="n">max_items</span><span class="p">,</span>
-</span><span data-line="131">            <span class="n">field_build_parameters</span><span class="o">=</span><span class="n">field_build_parameters</span><span class="p">,</span>
-</span><span data-line="132">            <span class="n">build_context</span><span class="o">=</span><span class="n">build_context</span><span class="p">,</span>
-</span><span data-line="133">        <span class="p">)</span>
-</span><span data-line="134">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="135">        <span class="n">item</span> <span class="o">=</span> <span class="n">field_meta</span><span class="o">.</span><span class="n">children</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">field_meta</span><span class="o">.</span><span class="n">children</span> <span class="k">else</span> <span class="n">_get_missing_item_field_meta</span><span class="p">(</span><span class="n">field_meta</span><span class="p">)</span>
-</span><span data-line="136">        <span class="n">items_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span> <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="n">AbstractSet</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span>
-</span><span data-line="137">        <span class="n">items</span> <span class="o">=</span> <span class="n">handle_constrained_collection</span><span class="p">(</span>
-</span><span data-line="138">            <span class="n">collection_type</span><span class="o">=</span><span class="n">items_type</span><span class="p">,</span>
-</span><span data-line="139">            <span class="n">factory</span><span class="o">=</span><span class="n">factory</span><span class="p">,</span>
-</span><span data-line="140">            <span class="n">field_meta</span><span class="o">=</span><span class="n">item</span><span class="p">,</span>
-</span><span data-line="141">            <span class="n">item_type</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span>
-</span><span data-line="142">            <span class="n">min_items</span><span class="o">=</span><span class="n">min_items</span><span class="p">,</span>
-</span><span data-line="143">            <span class="n">max_items</span><span class="o">=</span><span class="n">max_items</span><span class="p">,</span>
-</span><span data-line="144">            <span class="n">unique_items</span><span class="o">=</span><span class="n">unique_items</span><span class="p">,</span>
-</span><span data-line="145">            <span class="n">field_build_parameters</span><span class="o">=</span><span class="n">field_build_parameters</span><span class="p">,</span>
-</span><span data-line="146">            <span class="n">build_context</span><span class="o">=</span><span class="n">build_context</span><span class="p">,</span>
-</span><span data-line="147">        <span class="p">)</span>
-</span><span data-line="148">
-</span><span data-line="149">    <span class="k">return</span> <span class="n">_create_collection</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="n">items</span><span class="p">)</span></div>
+</span><span data-line="102"><span class="sd">    Without ``min_items`` and ``max_items``, there is one item for each type argument.</span>
+</span><span data-line="103">
+</span><span data-line="104"><span class="sd">    :param container_type: A type that can accept type arguments.</span>
+</span><span data-line="105"><span class="sd">    :param factory: A factory.</span>
+</span><span data-line="106"><span class="sd">    :param field_meta: A field meta instance.</span>
+</span><span data-line="107"><span class="sd">    :param field_build_parameters: Any build parameters passed to the factory as kwarg values.</span>
+</span><span data-line="108"><span class="sd">    :param build_context: BuildContext data for current build.</span>
+</span><span data-line="109"><span class="sd">    :param min_items: Minimal number of items. There can be fewer if there aren&#39;t enough unique values.</span>
+</span><span data-line="110"><span class="sd">    :param max_items: Maximal number of items.</span>
+</span><span data-line="111"><span class="sd">    :param unique_items: Whether the items should be unique.</span>
+</span><span data-line="112">
+</span><span data-line="113"><span class="sd">    :returns: A built result.</span>
+</span><span data-line="114"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="115">    <span class="n">items</span><span class="p">:</span> <span class="n">Any</span>
+</span><span data-line="116">    <span class="n">has_length</span> <span class="o">=</span> <span class="n">min_items</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">max_items</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span data-line="117">    <span class="k">if</span> <span class="ow">not</span> <span class="n">has_length</span> <span class="ow">or</span> <span class="n">_has_type_for_each_item</span><span class="p">(</span><span class="n">field_meta</span><span class="p">,</span> <span class="n">container_type</span><span class="p">):</span>
+</span><span data-line="118">        <span class="n">items</span> <span class="o">=</span> <span class="n">_generate_item_for_each_type</span><span class="p">(</span><span class="n">field_meta</span><span class="p">,</span> <span class="n">container_type</span><span class="p">,</span> <span class="n">factory</span><span class="p">,</span> <span class="n">field_build_parameters</span><span class="p">,</span> <span class="n">build_context</span><span class="p">)</span>
+</span><span data-line="119">    <span class="k">elif</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+</span><span data-line="120">        <span class="n">items</span> <span class="o">=</span> <span class="n">handle_constrained_mapping</span><span class="p">(</span>
+</span><span data-line="121">            <span class="n">factory</span><span class="o">=</span><span class="n">factory</span><span class="p">,</span>
+</span><span data-line="122">            <span class="n">field_meta</span><span class="o">=</span><span class="n">field_meta</span><span class="p">,</span>
+</span><span data-line="123">            <span class="n">min_items</span><span class="o">=</span><span class="n">min_items</span><span class="p">,</span>
+</span><span data-line="124">            <span class="n">max_items</span><span class="o">=</span><span class="n">max_items</span><span class="p">,</span>
+</span><span data-line="125">            <span class="n">field_build_parameters</span><span class="o">=</span><span class="n">field_build_parameters</span><span class="p">,</span>
+</span><span data-line="126">            <span class="n">build_context</span><span class="o">=</span><span class="n">build_context</span><span class="p">,</span>
+</span><span data-line="127">        <span class="p">)</span>
+</span><span data-line="128">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="129">        <span class="n">item</span> <span class="o">=</span> <span class="n">field_meta</span><span class="o">.</span><span class="n">children</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">field_meta</span><span class="o">.</span><span class="n">children</span> <span class="k">else</span> <span class="n">_get_missing_item_field_meta</span><span class="p">(</span><span class="n">field_meta</span><span class="p">)</span>
+</span><span data-line="130">        <span class="n">items_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span> <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="n">AbstractSet</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span>
+</span><span data-line="131">        <span class="n">items</span> <span class="o">=</span> <span class="n">handle_constrained_collection</span><span class="p">(</span>
+</span><span data-line="132">            <span class="n">collection_type</span><span class="o">=</span><span class="n">items_type</span><span class="p">,</span>
+</span><span data-line="133">            <span class="n">factory</span><span class="o">=</span><span class="n">factory</span><span class="p">,</span>
+</span><span data-line="134">            <span class="n">field_meta</span><span class="o">=</span><span class="n">item</span><span class="p">,</span>
+</span><span data-line="135">            <span class="n">item_type</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span>
+</span><span data-line="136">            <span class="n">min_items</span><span class="o">=</span><span class="n">min_items</span><span class="p">,</span>
+</span><span data-line="137">            <span class="n">max_items</span><span class="o">=</span><span class="n">max_items</span><span class="p">,</span>
+</span><span data-line="138">            <span class="n">unique_items</span><span class="o">=</span><span class="n">unique_items</span><span class="p">,</span>
+</span><span data-line="139">            <span class="n">field_build_parameters</span><span class="o">=</span><span class="n">field_build_parameters</span><span class="p">,</span>
+</span><span data-line="140">            <span class="n">build_context</span><span class="o">=</span><span class="n">build_context</span><span class="p">,</span>
+</span><span data-line="141">        <span class="p">)</span>
+</span><span data-line="142">
+</span><span data-line="143">    <span class="k">return</span> <span class="n">_create_collection</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="n">items</span><span class="p">)</span></div>
 
-</span><span data-line="150">
-</span><span data-line="151">
+</span><span data-line="144">
+</span><span data-line="145">
 <div class="viewcode-block" id="handle_collection_type_coverage">
 <a class="viewcode-back" href="../../../reference/value_generators/complex_types.html#polyfactory.value_generators.complex_types.handle_collection_type_coverage">[docs]</a>
-</span><span data-line="152"><span class="k">def</span><span class="w"> </span><span class="nf">handle_collection_type_coverage</span><span class="p">(</span>
-</span><span data-line="153">    <span class="n">field_meta</span><span class="p">:</span> <span class="n">FieldMeta</span><span class="p">,</span>
-</span><span data-line="154">    <span class="n">container_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span>
-</span><span data-line="155">    <span class="n">factory</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">BaseFactory</span><span class="p">[</span><span class="n">Any</span><span class="p">]],</span>
-</span><span data-line="156">    <span class="n">build_context</span><span class="p">:</span> <span class="n">BuildContext</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="157"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="158"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Handle coverage generation of container types recursively.</span>
-</span><span data-line="159">
-</span><span data-line="160"><span class="sd">    :param container_type: A type that can accept type arguments.</span>
-</span><span data-line="161"><span class="sd">    :param factory: A factory.</span>
-</span><span data-line="162"><span class="sd">    :param field_meta: A field meta instance.</span>
+</span><span data-line="146"><span class="k">def</span><span class="w"> </span><span class="nf">handle_collection_type_coverage</span><span class="p">(</span>
+</span><span data-line="147">    <span class="n">field_meta</span><span class="p">:</span> <span class="n">FieldMeta</span><span class="p">,</span>
+</span><span data-line="148">    <span class="n">container_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span>
+</span><span data-line="149">    <span class="n">factory</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">BaseFactory</span><span class="p">[</span><span class="n">Any</span><span class="p">]],</span>
+</span><span data-line="150">    <span class="n">build_context</span><span class="p">:</span> <span class="n">BuildContext</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="151"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="152"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Handle coverage generation of container types recursively.</span>
+</span><span data-line="153">
+</span><span data-line="154"><span class="sd">    :param container_type: A type that can accept type arguments.</span>
+</span><span data-line="155"><span class="sd">    :param factory: A factory.</span>
+</span><span data-line="156"><span class="sd">    :param field_meta: A field meta instance.</span>
+</span><span data-line="157">
+</span><span data-line="158"><span class="sd">    :returns: An unresolved built result.</span>
+</span><span data-line="159"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="160">
+</span><span data-line="161">    <span class="k">def</span><span class="w"> </span><span class="nf">cover</span><span class="p">(</span><span class="n">child_meta</span><span class="p">:</span> <span class="n">FieldMeta</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CoverageContainer</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="162">        <span class="k">return</span> <span class="n">CoverageContainer</span><span class="p">(</span><span class="n">factory</span><span class="o">.</span><span class="n">get_field_value_coverage</span><span class="p">(</span><span class="n">child_meta</span><span class="p">,</span> <span class="n">build_context</span><span class="o">=</span><span class="n">build_context</span><span class="p">))</span>
 </span><span data-line="163">
-</span><span data-line="164"><span class="sd">    :returns: An unresolved built result.</span>
-</span><span data-line="165"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="166">
-</span><span data-line="167">    <span class="k">def</span><span class="w"> </span><span class="nf">cover</span><span class="p">(</span><span class="n">child_meta</span><span class="p">:</span> <span class="n">FieldMeta</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CoverageContainer</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="168">        <span class="k">return</span> <span class="n">CoverageContainer</span><span class="p">(</span><span class="n">factory</span><span class="o">.</span><span class="n">get_field_value_coverage</span><span class="p">(</span><span class="n">child_meta</span><span class="p">,</span> <span class="n">build_context</span><span class="o">=</span><span class="n">build_context</span><span class="p">))</span>
-</span><span data-line="169">
-</span><span data-line="170">    <span class="n">children</span> <span class="o">=</span> <span class="n">_get_item_field_metas</span><span class="p">(</span><span class="n">field_meta</span><span class="p">)</span>
-</span><span data-line="171">    <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-</span><span data-line="172">        <span class="c1"># The value goes first, so that seeded results stay the same.</span>
-</span><span data-line="173">        <span class="n">pairs</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="174">            <span class="n">CoverageCollection</span><span class="p">([</span><span class="n">cover</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">cover</span><span class="p">(</span><span class="n">key</span><span class="p">)],</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">children</span><span class="p">[::</span><span class="mi">2</span><span class="p">],</span> <span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">::</span><span class="mi">2</span><span class="p">])</span>
-</span><span data-line="175">        <span class="p">]</span>
-</span><span data-line="176">        <span class="k">return</span> <span class="n">CoverageCollection</span><span class="p">(</span>
-</span><span data-line="177">            <span class="n">pairs</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">items</span><span class="p">:</span> <span class="n">_create_collection</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">value</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">items</span><span class="p">})</span>
-</span><span data-line="178">        <span class="p">)</span>
-</span><span data-line="179">
-</span><span data-line="180">    <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
-</span><span data-line="181">        <span class="k">return</span> <span class="n">CoverageCollection</span><span class="p">([</span><span class="n">cover</span><span class="p">(</span><span class="n">child</span><span class="p">)</span> <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="p">],</span> <span class="n">partial</span><span class="p">(</span><span class="n">_create_collection</span><span class="p">,</span> <span class="n">container_type</span><span class="p">))</span>
-</span><span data-line="182">
-</span><span data-line="183">    <span class="c1"># Every value goes in the same collection.</span>
-</span><span data-line="184">    <span class="n">values</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="185">        <span class="n">CoverageContainer</span><span class="p">([</span><span class="n">value</span><span class="p">])</span>
-</span><span data-line="186">        <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span>
-</span><span data-line="187">        <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">factory</span><span class="o">.</span><span class="n">get_field_value_coverage</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">build_context</span><span class="o">=</span><span class="n">build_context</span><span class="p">)</span>
-</span><span data-line="188">    <span class="p">]</span>
-</span><span data-line="189">    <span class="k">return</span> <span class="n">CoverageCollection</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">partial</span><span class="p">(</span><span class="n">_create_collection</span><span class="p">,</span> <span class="n">container_type</span><span class="p">))</span></div>
+</span><span data-line="164">    <span class="n">children</span> <span class="o">=</span> <span class="n">_get_item_field_metas</span><span class="p">(</span><span class="n">field_meta</span><span class="p">)</span>
+</span><span data-line="165">    <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+</span><span data-line="166">        <span class="c1"># The value goes first, so that seeded results stay the same.</span>
+</span><span data-line="167">        <span class="n">pairs</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="168">            <span class="n">CoverageCollection</span><span class="p">([</span><span class="n">cover</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">cover</span><span class="p">(</span><span class="n">key</span><span class="p">)],</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">children</span><span class="p">[::</span><span class="mi">2</span><span class="p">],</span> <span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">::</span><span class="mi">2</span><span class="p">])</span>
+</span><span data-line="169">        <span class="p">]</span>
+</span><span data-line="170">        <span class="k">return</span> <span class="n">CoverageCollection</span><span class="p">(</span>
+</span><span data-line="171">            <span class="n">pairs</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">items</span><span class="p">:</span> <span class="n">_create_collection</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">value</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">items</span><span class="p">})</span>
+</span><span data-line="172">        <span class="p">)</span>
+</span><span data-line="173">
+</span><span data-line="174">    <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">container_type</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+</span><span data-line="175">        <span class="k">return</span> <span class="n">CoverageCollection</span><span class="p">([</span><span class="n">cover</span><span class="p">(</span><span class="n">child</span><span class="p">)</span> <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="p">],</span> <span class="n">partial</span><span class="p">(</span><span class="n">_create_collection</span><span class="p">,</span> <span class="n">container_type</span><span class="p">))</span>
+</span><span data-line="176">
+</span><span data-line="177">    <span class="c1"># Every value goes in the same collection.</span>
+</span><span data-line="178">    <span class="n">values</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="179">        <span class="n">CoverageContainer</span><span class="p">([</span><span class="n">value</span><span class="p">])</span>
+</span><span data-line="180">        <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span>
+</span><span data-line="181">        <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">factory</span><span class="o">.</span><span class="n">get_field_value_coverage</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">build_context</span><span class="o">=</span><span class="n">build_context</span><span class="p">)</span>
+</span><span data-line="182">    <span class="p">]</span>
+</span><span data-line="183">    <span class="k">return</span> <span class="n">CoverageCollection</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">partial</span><span class="p">(</span><span class="n">_create_collection</span><span class="p">,</span> <span class="n">container_type</span><span class="p">))</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -449,7 +443,7 @@ data-aria-dark="Switch to auto color mode">
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
     <div class="sy-foot-reserved md:flex justify-between items-center">
-      <div class="sy-foot-copyright"><p>2026, Litestar Organization</p>
+      <div class="sy-foot-copyright"><p>2027, Litestar Organization</p>
   
   <p>
     Made with
