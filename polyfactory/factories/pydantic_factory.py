@@ -18,6 +18,7 @@ from polyfactory.factories.base import BuildContext as BaseBuildContext
 from polyfactory.field_meta import _CHILDREN_INFO, Constraints, FieldMeta, Null
 from polyfactory.utils.deprecation import check_for_deprecated_parameters
 from polyfactory.utils.helpers import unwrap_new_type, unwrap_optional, unwrap_to_type
+from polyfactory.utils.model_coverage import CoverageContainerCallable
 from polyfactory.utils.predicates import is_annotated, is_optional, is_safe_subclass
 from polyfactory.utils.types import NoneType
 from polyfactory.value_generators.primitives import create_random_bytes
@@ -93,7 +94,7 @@ except ImportError:
 
 if TYPE_CHECKING:
     from collections import abc
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
     from typing import Callable
 
     from typing_extensions import NotRequired, TypeGuard
@@ -169,13 +170,10 @@ class PydanticFieldMeta(FieldMeta):
         name = field_info.alias if field_info.alias and use_alias else field_name
 
         constraints: PydanticConstraints
-        metadata, is_json = [], False
         # Pydantic only collects the outer metadata. It comes last, so that it takes priority.
-        for m in (*cls.get_constraints_metadata(field_info.annotation), *field_info.metadata):
-            if not is_json and isinstance(m, Json):  # type: ignore[misc]  # pyright: ignore[reportArgumentType]
-                is_json = True
-            elif m is not None:
-                metadata.append(m)
+        metadata = [
+            m for m in (*cls.get_constraints_metadata(field_info.annotation), *field_info.metadata) if m is not None
+        ]
 
         constraints = cast(
             "PydanticConstraints",
@@ -185,9 +183,6 @@ class PydanticFieldMeta(FieldMeta):
         if "url" in constraints:
             # pydantic uses a sentinel value for url constraints
             annotation = str
-
-        if is_json:
-            constraints["json"] = True
 
         return super().from_type(
             annotation=annotation,
@@ -335,6 +330,18 @@ class PydanticFieldMeta(FieldMeta):
 
             return metadata
 
+        @classmethod
+        def parse_constraints(cls, metadata: Sequence[Any]) -> Constraints:
+            constraints = cast("PydanticConstraints", super().parse_constraints(metadata))
+            if any(isinstance(m, Json) for m in metadata):  # type: ignore[misc]  # pyright: ignore[reportArgumentType]
+                constraints["json"] = True
+            return cast("Constraints", constraints)
+
+        @property
+        def is_optional(self) -> bool:
+            # `None` is `"null"` in JSON.
+            return super().is_optional and "json" not in (self.constraints or {})
+
 
 class ModelFactory(BaseFactory[T], Generic[T]):
     """Base factory for pydantic models"""
@@ -437,6 +444,40 @@ class ModelFactory(BaseFactory[T], Generic[T]):
         return cls._fields_metadata
 
     @classmethod
+    def _is_json(cls, field_meta: FieldMeta) -> bool:
+        """Whether to create JSON. It can be of any type, such as a union or a literal, so this is checked before the type."""
+        return (
+            "json" in (field_meta.constraints or {})
+            and not cls.should_use_example_value(field_meta)
+            and not cls.is_ignored_type(field_meta.annotation)
+        )
+
+    @classmethod
+    def get_field_value(
+        cls,
+        field_meta: FieldMeta,
+        field_build_parameters: Any | None = None,
+        build_context: BuildContext | None = None,
+    ) -> Any:
+        if cls._is_json(field_meta):
+            return cls.get_constrained_field_value(field_meta.type, field_meta, field_build_parameters, build_context)
+        return super().get_field_value(field_meta, field_build_parameters, build_context)
+
+    @classmethod
+    def get_field_value_coverage(
+        cls,
+        field_meta: FieldMeta,
+        field_build_parameters: Any | None = None,
+        build_context: BuildContext | None = None,
+    ) -> Iterable[Any]:
+        if cls._is_json(field_meta):
+            yield CoverageContainerCallable(
+                cls.get_constrained_field_value, field_meta.type, field_meta, build_context=build_context
+            )
+        else:
+            yield from super().get_field_value_coverage(field_meta, field_build_parameters, build_context)
+
+    @classmethod
     def get_constrained_field_value(
         cls,
         annotation: Any,
@@ -455,7 +496,7 @@ class ModelFactory(BaseFactory[T], Generic[T]):
             value = cls.get_field_value(
                 parsed_field_meta, field_build_parameters=field_build_parameters, build_context=build_context
             )
-            return value if value is Null else to_json(value)  # pyright: ignore[reportPossiblyUnboundVariable]
+            return value if value is Null else to_json(value, round_trip=True)  # pyright: ignore[reportPossiblyUnboundVariable]
 
         return super().get_constrained_field_value(
             annotation, field_meta, field_build_parameters=field_build_parameters, build_context=build_context
