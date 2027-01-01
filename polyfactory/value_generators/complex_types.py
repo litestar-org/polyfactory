@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, MutableMapping, MutableSequence, MutableSet
+from collections.abc import Mapping, MutableMapping, MutableSequence, MutableSet
 from collections.abc import Set as AbstractSet
+from functools import partial
 from inspect import isabstract
 from typing import TYPE_CHECKING, Any, Tuple, get_args  # noqa: UP035
 
 from polyfactory.utils.helpers import get_collection_type, unwrap_annotation
-from polyfactory.utils.model_coverage import CoverageContainer
+from polyfactory.utils.model_coverage import CoverageCollection, CoverageContainer
 from polyfactory.value_generators.constrained_collections import (
     handle_constrained_collection,
     handle_constrained_mapping,
@@ -157,18 +158,26 @@ def handle_collection_type_coverage(
     :returns: An unresolved built result.
     """
 
-    def get_values(child_meta: FieldMeta) -> Iterable[Any]:
-        return factory.get_field_value_coverage(child_meta, build_context=build_context)
+    def cover(child_meta: FieldMeta) -> CoverageContainer[Any]:
+        return CoverageContainer(factory.get_field_value_coverage(child_meta, build_context=build_context))
 
     children = _get_item_field_metas(field_meta)
-    items: Any
     if issubclass(container_type, Mapping):
-        items = {
-            CoverageContainer(get_values(key)): CoverageContainer(get_values(value))
-            for key, value in zip(children[::2], children[1::2])
-        }
-    elif issubclass(container_type, tuple):
-        items = [CoverageContainer(get_values(child)) for child in children]
-    else:
-        items = [value for child in children for value in get_values(child)]
-    return _create_collection(container_type, items)
+        # The value goes first, so that seeded results stay the same.
+        pairs = [
+            CoverageCollection([cover(value), cover(key)], tuple) for key, value in zip(children[::2], children[1::2])
+        ]
+        return CoverageCollection(
+            pairs, lambda items: _create_collection(container_type, {key: value for value, key in items})
+        )
+
+    if issubclass(container_type, tuple):
+        return CoverageCollection([cover(child) for child in children], partial(_create_collection, container_type))
+
+    # Every value goes in the same collection.
+    values = [
+        CoverageContainer([value])
+        for child in children
+        for value in factory.get_field_value_coverage(child, build_context=build_context)
+    ]
+    return CoverageCollection(values, partial(_create_collection, container_type))

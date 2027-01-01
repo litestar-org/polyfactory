@@ -79,7 +79,6 @@ def test_complex_new_types() -> None:
     assert isinstance(result.nested_model_field.nested_int_field, int)
 
 
-@pytest.mark.skipif(VERSION.startswith("2"), reason="https://github.com/pydantic/pydantic/issues/5907")
 def test_constrained_new_types() -> None:
     ConBytes = NewType("ConBytes", conbytes(min_length=2, max_length=4))  # type: ignore[misc]
     ConStr = NewType("ConStr", constr(min_length=10, max_length=15))  # type: ignore[misc]

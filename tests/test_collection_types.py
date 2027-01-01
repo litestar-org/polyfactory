@@ -3,6 +3,7 @@
 from collections import Counter, OrderedDict, defaultdict, deque
 from collections.abc import Iterator, Mapping, MutableMapping, MutableSequence, Sequence
 from dataclasses import dataclass, make_dataclass
+from types import MappingProxyType
 from typing import Annotated, Any, Generic, Literal, TypeVar, cast, get_origin
 
 import pytest
@@ -62,7 +63,13 @@ def build_value(annotation: Any, **config: Any) -> Any:
 
 @pytest.mark.parametrize(
     "annotation, length",
-    ((DictWithDefaults[str, int], 2), (Pair[int, str], 2), (CustomFrozenSet[int], 1), (ReadOnlyMapping[str, int], 1)),
+    (
+        (DictWithDefaults[str, int], 2),
+        (Pair[int, str], 2),
+        (CustomFrozenSet[int], 1),
+        (ReadOnlyMapping[str, int], 1),
+        (MappingProxyType[str, int], 1),
+    ),
 )
 def test_custom_collection_keeps_its_type(annotation: Any, length: int) -> None:
     value = build_value(annotation)
@@ -81,8 +88,18 @@ def test_build_parameters_for_each_item(annotation: Any, randomize: bool) -> Non
     assert Factory.build(value=[{"x": -1}, {"x": -2}]).value == [Item(-1), Item(-2)]
 
 
-def test_coverage_of_read_only_mapping() -> None:
-    model = make_dataclass("Model", [("value", ReadOnlyMapping[Literal["a", "b"], Literal[1, 2]])])
+def test_nested_read_only_mappings() -> None:
+    value = build_value(ReadOnlyMapping[str, MappingProxyType[str, int]])
+
+    (inner,) = value.values()
+    assert type(value) is ReadOnlyMapping
+    assert type(inner) is MappingProxyType
+    assert [(type(key), type(item)) for key, item in inner.items()] == [(str, int)]
+
+
+@pytest.mark.parametrize("mapping_type", (ReadOnlyMapping, MappingProxyType))
+def test_coverage_of_read_only_mapping(mapping_type: Any) -> None:
+    model = make_dataclass("Model", [("value", mapping_type[Literal["a", "b"], Literal[1, 2]])])
 
     values: list[Any] = list(DataclassFactory.create_factory(model).coverage())
 
