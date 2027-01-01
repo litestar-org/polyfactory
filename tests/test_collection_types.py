@@ -1,6 +1,7 @@
 """Collections are built as the class they are annotated with."""
 
-from collections.abc import Iterator, Mapping
+from collections import Counter, OrderedDict, defaultdict, deque
+from collections.abc import Iterator, Mapping, MutableMapping, MutableSequence, Sequence
 from dataclasses import dataclass, make_dataclass
 from types import MappingProxyType
 from typing import Annotated, Any, Generic, Literal, TypeVar, cast, get_origin
@@ -8,6 +9,7 @@ from typing import Annotated, Any, Generic, Literal, TypeVar, cast, get_origin
 import pytest
 from annotated_types import Len
 
+from polyfactory.exceptions import ParameterException
 from polyfactory.factories import DataclassFactory
 
 T = TypeVar("T")
@@ -29,6 +31,9 @@ class DictWithDefaults(dict[K, V], Generic[K, V]):
 class Pair(list[Any], Generic[K, V]): ...
 
 
+class CustomSet(set[T], Generic[T]): ...
+
+
 class CustomFrozenSet(frozenset[T], Generic[T]): ...
 
 
@@ -44,6 +49,11 @@ class ReadOnlyMapping(Mapping[K, V]):
 
     def __len__(self) -> int:
         return len(self.items_)
+
+
+class ListWithRequiredArgument(list[T], Generic[T]):
+    def __init__(self, name: str) -> None:
+        super().__init__()
 
 
 def build_value(annotation: Any, **config: Any) -> Any:
@@ -94,3 +104,41 @@ def test_coverage_of_read_only_mapping(mapping_type: Any) -> None:
     values: list[Any] = list(DataclassFactory.create_factory(model).coverage())
 
     assert [dict(value.value) for value in values] == [{"a": 1}, {"b": 2}]
+
+
+RANDOM_LENGTH = {
+    "__randomize_collection_length__": True,
+    "__min_collection_length__": 2,
+    "__max_collection_length__": 2,
+}
+
+
+@pytest.mark.parametrize(
+    "annotation, expected_type",
+    (
+        (deque[int], deque),
+        (OrderedDict[str, int], OrderedDict),
+        (Counter[str], Counter),
+        (defaultdict[str, int], defaultdict),
+        (Pair[int, str], Pair),
+        (CustomSet[int], CustomSet),
+        (CustomFrozenSet[int], CustomFrozenSet),
+        (ReadOnlyMapping[str, int], ReadOnlyMapping),
+        (MutableMapping[str, int], dict),
+        (MutableSequence[int], list),
+        (Sequence[int], list),
+    ),
+)
+def test_collection_with_length_keeps_its_type(annotation: Any, expected_type: type) -> None:
+    values: list[Any] = [
+        build_value(Annotated[annotation, Len(2, 2)]),
+        build_value(annotation, **RANDOM_LENGTH),
+    ]
+    for value in values:
+        assert len(value) == 2
+        assert type(value) is expected_type
+
+
+def test_collection_that_cannot_be_created() -> None:
+    with pytest.raises(ParameterException, match="missing 1 required positional argument"):
+        build_value(Annotated[ListWithRequiredArgument[int], Len(2)])
