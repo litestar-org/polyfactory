@@ -213,3 +213,42 @@ def test_replace_constraints_of_optional() -> None:
 
     assert field_meta.children
     assert field_meta.children[0].constraints == {"ge": 1}
+
+
+@dataclass
+class Other:
+    name: str
+
+
+@dataclass
+class Linked:
+    value: int
+    next: Optional["Linked"]
+
+
+@dataclass
+class LinkedOrOther:
+    value: int
+    next: Union["LinkedOrOther", Other, None]
+
+
+def test_values_passed_for_optional_model_inside_itself() -> None:
+    factory = DataclassFactory.create_factory(Linked)
+
+    result = factory.build(next={"next": {"value": 3}})
+
+    assert result.next
+    assert result.next.next
+    assert result.next.next.value == 3
+
+
+def test_values_passed_for_another_model_in_union() -> None:
+    factory = DataclassFactory.create_factory(LinkedOrOther)
+
+    for _ in range(20):
+        assert factory.build(next={"name": "a"}).next == Other("a")
+
+
+def test_unknown_values_passed_for_optional_model_inside_itself() -> None:
+    with pytest.raises(TypeError, match="unexpected keyword argument 'unknown'"):
+        DataclassFactory.create_factory(Linked).build(next={"unknown": 3})

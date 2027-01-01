@@ -787,8 +787,12 @@ class BaseFactory(ABC, Generic[T]):
             children = [
                 child
                 for child in map(cls._resolve_field_meta, field_meta.children)
-                if child.type not in seen_models and not cls.is_ignored_type(child.annotation)
+                if not cls.is_ignored_type(child.annotation)
             ]
+            # If only models inside themselves are left, use one if values were passed for it, as those end.
+            children = [child for child in children if child.type not in seen_models] or (
+                children if field_build_parameters else []
+            )
             # Either the field is optional, as `None` is not one of the children, or there is nothing left to build.
             if not children:
                 return None
