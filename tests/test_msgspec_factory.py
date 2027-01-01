@@ -375,10 +375,12 @@ def test_msgspec_datetime_tz_bool_handled() -> None:
         __model__ = FooFalse
 
     result_true = FactoryTrue.build()
-    assert result_true.field is not None
+    assert isinstance(result_true.field, dt.datetime)
+    assert result_true.field.tzinfo is not None
 
     result_false = FactoryFalse.build()
-    assert result_false.field is not None
+    assert isinstance(result_false.field, dt.datetime)
+    assert result_false.field.tzinfo is None
 
 
 @pytest.mark.parametrize("use_examples", (True, False))

@@ -73,7 +73,7 @@ from polyfactory.utils.predicates import (
 )
 from polyfactory.utils.types import NoneType
 from polyfactory.value_generators.complex_types import handle_collection_type, handle_collection_type_coverage
-from polyfactory.value_generators.constrained_dates import handle_constrained_date
+from polyfactory.value_generators.constrained_dates import handle_constrained_date, handle_constrained_datetime
 from polyfactory.value_generators.constrained_numbers import (
     handle_constrained_decimal,
     handle_constrained_float,
@@ -724,6 +724,16 @@ class BaseFactory(ABC, Generic[T]):
                     min_items=constraints.get("min_length"),
                     max_items=constraints.get("max_length"),
                     unique_items=constraints.get("unique_items", False),
+                )
+
+            if is_safe_subclass(annotation, datetime):
+                return handle_constrained_datetime(
+                    faker=cls.__faker__,
+                    ge=cast("Any", constraints.get("ge")),
+                    gt=cast("Any", constraints.get("gt")),
+                    le=cast("Any", constraints.get("le")),
+                    lt=cast("Any", constraints.get("lt")),
+                    tz=cast("Any", constraints.get("tz")),
                 )
 
             if is_safe_subclass(annotation, date):
