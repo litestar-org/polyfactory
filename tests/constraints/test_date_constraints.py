@@ -1,14 +1,17 @@
+from dataclasses import make_dataclass
 from datetime import date, datetime, timedelta, timezone, tzinfo
-from typing import Optional
+from typing import Annotated, Any, Optional
 from unittest.mock import patch
 
 import pytest
+from annotated_types import Interval
 from faker import Faker
 from hypothesis import given
 from hypothesis.strategies import dates, timezones
 
 from pydantic import BaseModel, condate
 
+from polyfactory.factories import DataclassFactory
 from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.value_generators.constrained_dates import handle_constrained_date
 
@@ -60,10 +63,50 @@ def test_handle_constrained_date_tz(tz: tzinfo) -> None:
         expected_start = fixed_utc_now.astimezone(tz).date() - timedelta(days=100)
         expected_end = fixed_utc_now.astimezone(tz).date() + timedelta(days=100)
 
-        # Test 1: By setting 'ge' to the expected end_date, we force start_date == end_date.
-        # This proves the tz parameter was used to calculate end_date properly.
-        # If the tz bug existed, Faker would raise a ValueError because expected_end (ge) would be > end_date.
-        assert handle_constrained_date(faker=faker, tz=tz, ge=expected_end) == expected_end
+        faker.seed_instance(1)
+        result = handle_constrained_date(faker=faker, tz=tz)
 
-        # Test 2: Do the same for the start_date logic using 'le'.
-        assert handle_constrained_date(faker=faker, tz=tz, le=expected_start) == expected_start
+    faker.seed_instance(1)
+    assert result == faker.date_between(start_date=expected_start, end_date=expected_end)
+
+
+@pytest.mark.parametrize(
+    "constraints, start, end",
+    (
+        ({"ge": date(2100, 1, 1)}, date(2100, 1, 1), date(2100, 4, 11)),
+        ({"gt": date(2100, 1, 1)}, date(2100, 1, 2), date(2100, 4, 12)),
+        ({"le": date(1900, 12, 31)}, date(1900, 9, 22), date(1900, 12, 31)),
+        ({"lt": date(1900, 12, 31)}, date(1900, 9, 21), date(1900, 12, 30)),
+        ({"le": date.max}, date(9999, 9, 22), date.max),
+        ({"ge": date.min}, date.min, date(1, 4, 11)),
+        ({"ge": date(2020, 1, 1), "gt": date(2020, 1, 4), "le": date(2020, 1, 5)}, date(2020, 1, 5), date(2020, 1, 5)),
+        ({"ge": date(2020, 1, 1), "le": date(2020, 1, 5), "lt": date(2020, 1, 2)}, date(2020, 1, 1), date(2020, 1, 1)),
+    ),
+)
+def test_range_of_constrained_date(constraints: dict[str, date], start: date, end: date) -> None:
+    model: type[Any] = make_dataclass("Model", [("value", Annotated[date, Interval(**constraints)])])
+    factory = DataclassFactory.create_factory(model)
+
+    values = [factory.build().value for _ in range(50)]
+
+    assert min(values) >= start
+    assert max(values) <= end
+
+
+@pytest.mark.parametrize("constraint", ("ge", "le"))
+def test_constrained_date_does_not_depend_on_today(constraint: str) -> None:
+    class MyModel(BaseModel):
+        value: condate(**{constraint: date(2020, 1, 1)})  # type: ignore
+
+    factory = ModelFactory.create_factory(MyModel)
+    factory.seed_random(1)
+    expected = factory.build()
+
+    class Later(datetime):
+        @classmethod
+        def now(cls, tz: Optional[tzinfo] = None) -> "Later":
+            return cls(2050, 1, 1, tzinfo=tz)
+
+    with patch("polyfactory.value_generators.constrained_dates.datetime", Later):
+        factory.seed_random(1)
+        assert factory.build() == expected

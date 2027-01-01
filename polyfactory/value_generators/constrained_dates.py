@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone, tzinfo
+from datetime import date, datetime, timezone, tzinfo
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from faker import Faker
+
+DEFAULT_RANGE_IN_DAYS = 100
 
 
 def handle_constrained_date(
@@ -16,6 +18,8 @@ def handle_constrained_date(
     tz: tzinfo | bool | None = timezone.utc,
 ) -> date:
     """Generates a date value fulfilling the expected constraints.
+
+    With a bound on one side only, the date is within 100 days of it. Without any, it is within 100 days of today.
 
     :param faker: An instance of faker.
     :param lt: Less than value.
@@ -31,16 +35,17 @@ def handle_constrained_date(
     if isinstance(tz, bool):
         tz = timezone.utc if tz else None
 
-    start_date = datetime.now(tz=tz).date() - timedelta(days=100)
-    if ge:
-        start_date = ge
-    elif gt:
-        start_date = gt + timedelta(days=1)
+    # As numbers of days, so that dates and datetimes can be compared.
+    lower_bounds = [bound.toordinal() + days for bound, days in ((ge, 0), (gt, 1)) if bound]
+    upper_bounds = [bound.toordinal() - days for bound, days in ((le, 0), (lt, 1)) if bound]
+    if not lower_bounds and not upper_bounds:
+        today = datetime.now(tz=tz).toordinal()
+        lower_bounds, upper_bounds = [today - DEFAULT_RANGE_IN_DAYS], [today + DEFAULT_RANGE_IN_DAYS]
 
-    end_date = datetime.now(tz=tz).date() + timedelta(days=100)
-    if le:
-        end_date = le
-    elif lt:
-        end_date = lt - timedelta(days=1)
-
-    return faker.date_between(start_date=start_date, end_date=end_date)
+    start = max(lower_bounds) if lower_bounds else min(upper_bounds) - DEFAULT_RANGE_IN_DAYS
+    end = min(upper_bounds) if upper_bounds else start + DEFAULT_RANGE_IN_DAYS
+    return faker.date_between(
+        # Faker can fail for the first and last dates that Python supports.
+        start_date=date.fromordinal(max(start, date.min.toordinal() + 1)),
+        end_date=date.fromordinal(min(end, date.max.toordinal() - 1)),
+    )
