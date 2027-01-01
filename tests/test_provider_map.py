@@ -171,3 +171,31 @@ def test_nested_factory_uses_its_own_provider_map() -> None:
 
     assert outer.a == 1
     assert outer.inner.b == 2
+
+
+def test_nested_factories_are_created_once_per_build() -> None:
+    @dataclass(frozen=True)
+    class Child:
+        value: int
+
+    @dataclass
+    class Parent:
+        first: Child
+        second: tuple[Child, ...]
+
+    created = []
+
+    class ParentFactory(DataclassFactory[Parent]):
+        __randomize_collection_length__ = True
+        __min_collection_length__ = 3
+
+        @classmethod
+        def _create_factory_for_model(cls, model: Any, build_context: Any) -> Any:
+            created.append(model)
+            return super()._create_factory_for_model(model, build_context)
+
+    ParentFactory.build()
+    assert created == [Child]
+
+    ParentFactory.build()
+    assert created == [Child, Child]
